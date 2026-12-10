@@ -1,7 +1,10 @@
 import { getKV, setKV, transaction, openDB } from './db.js';
 import { DEFAULT_SETTINGS, SEED_EXERCISES, SEED_TEMPLATES } from './lib/model.js';
 import * as P1 from './data/phase1.js';
-import { swapThuFri, replaceInTemplate } from './lib/plan.js';
+import { swapThuFri, replaceInTemplate, restoreDays } from './lib/plan.js';
+
+const SWAP_FROM = '2026-12-14';
+const RESTORE = { '2026-12-10': 'p1-upper-b', '2026-12-11': 'p1-lower-b' };
 import { toISODate } from './lib/date.js';
 import { getAll, put } from './db.js';
 
@@ -75,8 +78,17 @@ export async function runMigrations() {
     if (ub) await put('templates', ub);
     // 2. Thursday Lower B, Friday Upper B — from today on.
     const strength = (await getAll('strength')).filter((x) => x.endedAt).map((x) => x.date);
-    for (const day of swapThuFri(await getAll('plan'), toISODate(), strength)) await put('plan', day);
+    // From next week on (Mon 14 Dec): this week keeps Thursday Upper B, Friday Lower B.
+    for (const day of swapThuFri(await getAll('plan'), SWAP_FROM, strength)) await put('plan', day);
     applied.push('2026-12-10-hammer-thu-fri');
+  }
+
+  // 0.7.0 swapped from 10 Dec: put this week back (Thu 10 Upper B, Fri 11 Lower B).
+  if (!done.includes('2026-12-10-restore-week-50') && !applied.includes('2026-12-10-hammer-thu-fri')) {
+    for (const day of restoreDays(await getAll('plan'), RESTORE)) await put('plan', day);
+    applied.push('2026-12-10-restore-week-50');
+  } else if (applied.includes('2026-12-10-hammer-thu-fri')) {
+    applied.push('2026-12-10-restore-week-50');   // nothing to restore: the swap above started next week
   }
 
   if (applied.length) await setKV('meta', { ...((await getKV('meta')) || {}), migrations: [...done, ...applied] });

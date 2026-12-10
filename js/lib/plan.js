@@ -57,3 +57,10 @@ export function replaceInTemplate(tpl, fromId, toId) {
   if (!tpl?.exercises?.some((e) => e.exerciseId === fromId)) return null;
   return { ...tpl, exercises: tpl.exercises.map((e) => (e.exerciseId === fromId ? { ...e, exerciseId: toId } : e)) };
 }
+
+/** Put given days back to a planned template, unless the user edited them or already chose it. */
+export function restoreDays(planDays, wanted) {
+  return planDays.filter((d) => wanted[d.date] && !d.editedAt && plannedTemplateId(d) !== wanted[d.date]
+    && (d.items || []).every((i) => i.kind === 'strength'))
+    .map((d) => ({ ...d, items: [{ kind: 'strength', templateId: wanted[d.date] }] }));
+}

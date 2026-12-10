@@ -174,7 +174,7 @@ assert.equal(pd[0].date, '2026-11-02'); assert.equal(pd.at(-1).date, '2026-12-27
 assert.deepEqual(pd.slice(0, 7).map((d) => d.items.map((i) => i.templateId || i.kind).join() || 'rest'),
   ['rest', 'p1-lower-a', 'climb', 'rest', 'p1-full-body', 'swim', 'rest']);
 assert.deepEqual(pd.slice(7, 14).map((d) => d.items.map((i) => i.templateId || i.kind).join() || 'rest'),
-  ['p1-upper-a', 'p1-lower-a', 'climb', 'p1-lower-b', 'p1-upper-b', 'swim', 'rest']);
+  ['p1-upper-a', 'p1-lower-a', 'climb', 'p1-upper-b', 'p1-lower-b', 'swim', 'rest']);
 assert.deepEqual(countPlanned(pd.slice(0, 7)), { gym: 2, climbing: 1, swim: 1 });
 assert.deepEqual(countPlanned(pd.slice(7, 14)), { gym: 4, climbing: 1, swim: 1 });
 const exIds = new Set(EXERCISES.map((e) => e.id));
@@ -306,5 +306,18 @@ sw = swapThuFri(oldPlan, '2026-12-10', ['2026-12-10']);           // Upper B alr
 assert.equal(sw[0].date, '2026-12-17');
 const edited = oldPlan.map((d) => (d.date === '2026-12-24' ? { ...d, editedAt: 1 } : d));
 assert.equal(swapThuFri(edited, '2026-12-10').length, 4);            // user-edited week left alone
-assert.equal(swapThuFri(pd, '2026-12-10').length, 0);                // new plans are already swapped
+assert.equal(swapThuFri(pd, '2026-12-14').length, 0);                // new plans are already swapped from week 7
+assert.equal(plannedTemplateId(pd.find((d) => d.date === '2026-12-10')), 'p1-upper-b');
+assert.equal(plannedTemplateId(pd.find((d) => d.date === '2026-12-17')), 'p1-lower-b');
 console.log('0.7 tests passed');
+
+// ---- 0.7.1: swap starts next week; restore this week on phones that ran 0.7.0
+import { restoreDays } from '../js/lib/plan.js';
+assert.deepEqual(swapThuFri(oldPlan, '2026-12-14').map((d) => d.date), ['2026-12-17', '2026-12-18', '2026-12-24', '2026-12-25']);
+const after070 = oldPlan.map((d) => (d.date === '2026-12-10' ? { ...d, items: [{ kind: 'strength', templateId: 'p1-lower-b' }] }
+  : d.date === '2026-12-11' ? { ...d, items: [{ kind: 'strength', templateId: 'p1-upper-b' }] } : d));
+const R = { '2026-12-10': 'p1-upper-b', '2026-12-11': 'p1-lower-b' };
+assert.deepEqual(restoreDays(after070, R).map((d) => `${d.date}:${d.items[0].templateId}`), ['2026-12-10:p1-upper-b', '2026-12-11:p1-lower-b']);
+assert.equal(restoreDays(oldPlan, R).length, 0);                                       // already right
+assert.equal(restoreDays(after070.map((d) => (d.date === '2026-12-11' ? { ...d, editedAt: 1 } : d)), R).length, 1);   // respects edits
+console.log('0.7.1 tests passed');

@@ -108,8 +108,9 @@ const S = (templateId) => ({ kind: 'strength', templateId });
 const CLIMB = { kind: 'climb' }, SWIM = { kind: 'swim' };
 
 // Mon → Sun
-// Since 10 Dec 2026: Thursday Lower B, Friday Upper B (arms get two days after climbing).
-const WEEK = [[S('p1-upper-a')], [S('p1-lower-a')], [CLIMB], [S('p1-lower-b')], [S('p1-upper-b')], [SWIM], []];
+const WEEK = [[S('p1-upper-a')], [S('p1-lower-a')], [CLIMB], [S('p1-upper-b')], [S('p1-lower-b')], [SWIM], []];
+// From week 7 (14 Dec 2026): Thursday Lower B, Friday Upper B (arms get two days after climbing).
+const WEEK_LATE = [[S('p1-upper-a')], [S('p1-lower-a')], [CLIMB], [S('p1-lower-b')], [S('p1-upper-b')], [SWIM], []];
 // Week 1: Monday 2 Nov (Upper) was logged in Cap 78 kg, before Move; Thursday off,
 // so Friday is a full-body session.
 const WEEK_1 = [[], [S('p1-lower-a')], [CLIMB], [], [S('p1-full-body')], [SWIM], []];
@@ -119,7 +120,7 @@ export function planDays() {
   const out = [];
   const start = new Date(2026, 10, 2);
   for (let w = 0; w < 8; w++) {
-    const pattern = w === 0 ? WEEK_1 : WEEK;
+    const pattern = w === 0 ? WEEK_1 : w >= 6 ? WEEK_LATE : WEEK;
     for (let d = 0; d < 7; d++) {
       const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + d);
       const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
