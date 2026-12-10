@@ -206,3 +206,62 @@ assert.deepEqual(sFB.exercises[0].target, { sets: 3, reps: 10, repsMax: 12, rest
 assert.equal(W.formatTarget(sFB.exercises[0].target), '3 × 10–12 · 2 min');
 assert.equal(W.formatTarget({ sets: 2, reps: 12, repsMax: 15, restSec: 90 }), '2 × 12–15 · 90 s');
 console.log('0.5 tests passed');
+
+// ---- 0.6: summary & backup -------------------------------------------------
+import { buildSummary, periodRange, formatHours } from '../js/lib/summary.js';
+import { validateBackup, buildBackup, backupFilename, backupAgeDays } from '../js/lib/backup.js';
+
+assert.deepEqual(periodRange('thisWeek', '2026-12-10'), { kind: 'week', start: '2026-12-07', end: '2026-12-13', prevStart: '2026-11-30', prevEnd: '2026-12-06' });
+assert.equal(periodRange('lastWeek', '2026-12-10').start, '2026-11-30');
+assert.deepEqual(periodRange('thisMonth', '2026-12-10'), { kind: 'month', start: '2026-12-01', end: '2026-12-31', prevStart: '2026-11-01', prevEnd: '2026-11-30' });
+assert.equal(formatHours(125 * 60000), '2h05'); assert.equal(formatHours(44 * 60000), '44 min');
+
+const exMapS = new Map(EXERCISES.map((e) => [e.id, e]));
+const mk = (id, date, start, mins, blocks) => ({ id, date, startedAt: start, endedAt: start + mins * 60000, templateName: 'x',
+  exercises: blocks.map(([exerciseId, sets]) => ({ exerciseId, sets: sets.map(([reps, load]) => ({ reps, load, completed: true })) })) });
+const dataS = {
+  strength: [
+    mk('a', '2026-12-01', Date.UTC(2026, 11, 1), 40, [['semi-incline-db-press', [[10, 17.5], [10, 17.5], [10, 17.5]]]]),
+    mk('b', '2026-12-07', Date.UTC(2026, 11, 7), 45, [['semi-incline-db-press', [[8, 20], [8, 20], [8, 20]]], ['tractions-prise-neutre', [[6, 0], [6, 0]]]]),
+    mk('c', '2026-12-08', Date.UTC(2026, 11, 8), 40, [['hack-squat', [[10, 60], [9, 60]]]]),
+  ],
+  climbs: [{ date: '2026-12-09', grade: '6b+', durationMin: 90 }, { date: '2026-12-02', grade: '6b' }],
+  swims: [],
+  habits: [{ date: '2026-12-07', yogaAM: true, creatine: true }, { date: '2026-12-08', creatine: true }],
+  weights: [{ date: '2026-12-01', kg: 75.8 }, { date: '2026-12-08', kg: 76.1 }],
+  plan: pd,
+};
+const md = buildSummary(dataS, {
+  period: 'thisWeek', todayISO: '2026-12-10', settings: withDefaults(null), exMap: exMapS,
+  habitLabels: { yogaAM: 'Yoga', meditationAM: 'Meditation', creatine: 'Creatine', whey: 'Whey', collagen: 'Collagen', dogWalk: 'Dog walk' },
+  consistency: { pct: 0.92, since: '2026-11-03' },
+});
+const L = md.split('\n');
+assert.equal(L[0], '## Week 50 — 7 to 13 Dec 2026');
+assert.equal(L[1], 'Plan: Phase 1 · week 6/8');
+assert.equal(L[2], 'Gym: 2/4 sessions — 1h25 total (prev 1 · 40 min)');
+assert.equal(L[3], '  - Développé semi-incliné haltères: 3×10 · 17.5 kg → 3×8 · 20 kg');
+assert.equal(L[4], '  - Tractions prise neutre (assistées si besoin): 2×6 · BW (new)');
+assert.equal(L[5], '  - Hack squat: 10/9 · 60 kg (new)');
+assert.equal(L[6], 'Climbing: 1/1 session — best grade sent 6b+ (prev 1 · 6b)');
+assert.equal(L[7], 'Swim: 0/1 (prev 0)');
+assert.equal(L[8], 'Weight: avg 76.1 kg (+0.3 vs prev) · goal 75.5 → 79 kg');
+assert.equal(L[9], 'Consistency: 92% since 3 Nov');
+assert.equal(L[10], 'Yoga 1/4 · Meditation 0/4 · Creatine 2/4 · Whey 0/4 · Collagen 0/4 · Dog walk 0/4');
+const mdM = buildSummary(dataS, { period: 'thisMonth', todayISO: '2026-12-10', settings: withDefaults(null), exMap: exMapS, habitLabels: {}, consistency: null });
+assert.equal(mdM.split('\n')[0], '## December 2026');
+assert.equal(mdM.split('\n')[1], 'Plan: Phase 1 · weeks 5–8/8');
+
+// backup
+const bk = buildBackup({ kv: [{ key: 'settings', value: { a: 1 } }], strength: dataS.strength, plan: pd }, { schemaVersion: 3, appVersion: '0.6.0', now: new Date('2026-12-10T15:00:00Z') });
+const vb = validateBackup(JSON.stringify(bk), 3);
+assert.equal(vb.ok, true); assert.equal(vb.counts.strength, 3); assert.equal(vb.counts.plan, 56);
+assert.deepEqual(vb.backup, bk);                                   // JSON round trip is lossless
+assert.equal(validateBackup('{oops', 3).error, 'backup.errJson');
+assert.equal(validateBackup('{"app":"other","stores":{}}', 3).error, 'backup.errNotMove');
+assert.equal(validateBackup(JSON.stringify({ ...bk, schemaVersion: 9 }), 3).error, 'backup.errNewer');
+assert.equal(validateBackup(JSON.stringify({ ...bk, stores: { evil: [] } }), 3).error, 'backup.errNotMove');
+assert.equal(backupFilename(new Date(2026, 11, 10)), 'move-backup-2026-12-10.json');
+assert.equal(backupAgeDays(null, Date.UTC(2026, 11, 1), Date.UTC(2026, 11, 10)), 9);
+assert.equal(backupAgeDays(Date.UTC(2026, 11, 9), 0, Date.UTC(2026, 11, 10)), 1);
+console.log('0.6 tests passed');

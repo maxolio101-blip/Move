@@ -614,3 +614,25 @@
 .actions__wide { grid-column: 1 / -1; }
 .block__target { font-size: 13px; font-weight: 650; color: var(--strength); margin-top: 4px; }
 .block__last { margin-top: 1px; }
+
+/* =========================================================================
+   Summary & backup
+   ========================================================================= */
+
+.summary-preview {
+  margin: 0;
+  max-height: 260px; overflow: auto;
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+  white-space: pre-wrap; word-break: break-word;
+  -webkit-user-select: text; user-select: text;
+}
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.btn-row .btn { padding: 0 var(--s-3); }
+.section-hint { padding: 0 var(--s-4); margin-top: calc(-1 * var(--s-2)); font-size: 13px; }
+.backup-card .btn-row { margin-top: var(--s-2); }
+.btn--danger-fill { background: var(--danger); color: #fff; }
+.stepper--compact { width: 152px; height: var(--tap); grid-template-columns: var(--tap) 1fr var(--tap); background: var(--fill); }
+.stepper--compact .stepper__value { display: grid; place-items: center; font-size: 17px; }

@@ -15,6 +15,7 @@ import {
   getAllPlan, getTemplates,
 } from '../repo.js';
 import { startOrResume, startTemplate } from './workout.js';
+import { backupReminderCard } from './export.js';
 import { openMonth, openWeightSheet } from './calendar.js';
 import { openClimbLog, openSwimLog } from './quicklog.js';
 
@@ -38,9 +39,10 @@ export async function renderToday() {
   };
 
   document.getElementById('today-date').textContent = formatDay(new Date());
-  document.getElementById('today-body').replaceChildren(
-    planCard(), scoresCard(), habitsCard(), weekCard(), actionsCard(),
-  );
+  const reminder = await backupReminderCard();
+  document.getElementById('today-body').replaceChildren(...[
+    reminder, planCard(), scoresCard(), habitsCard(), weekCard(), actionsCard(),
+  ].filter(Boolean));
 }
 
 /** Re-render if the calendar day changed while the app sat in the background. */

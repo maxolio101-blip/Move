@@ -14,7 +14,7 @@
 
 export const DB_NAME = 'move';
 export const DB_VERSION = 3;   // v2: + weights · v3: + plan
-export const SCHEMA_VERSION = 1;          // version written into JSON backups
+export const SCHEMA_VERSION = 3;          // version written into JSON backups (= DB layout)
 
 export const STORES = {
   kv: null,
@@ -120,3 +120,48 @@ export async function storageEstimate() {
 
 export const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+
+// ---- Backup / restore --------------------------------------------------------
+
+/** Every store's records. kv is exported as [{ key, value }]. */
+export async function dumpAll() {
+  const db = await openDB();
+  const names = Object.keys(STORES).filter((n) => db.objectStoreNames.contains(n));
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(names, 'readonly');
+    const out = {};
+    for (const n of names) {
+      const store = tx.objectStore(n);
+      if (n === 'kv') {
+        const keysReq = store.getAllKeys(), valsReq = store.getAll();
+        tx.addEventListener('complete', () => { out.kv = keysReq.result.map((key, i) => ({ key, value: valsReq.result[i] })); });
+      } else {
+        const r = store.getAll();
+        tx.addEventListener('complete', () => { out[n] = r.result; });
+      }
+    }
+    tx.oncomplete = () => resolve(out);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** Replace ALL data with `stores` (from a validated backup), in one atomic transaction. */
+export async function restoreAll(stores) {
+  const db = await openDB();
+  const names = Object.keys(STORES).filter((n) => db.objectStoreNames.contains(n));
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(names, 'readwrite');
+    try {
+      for (const n of names) {
+        const store = tx.objectStore(n);
+        store.clear();
+        for (const rec of stores[n] || []) {
+          if (n === 'kv') store.put(rec.value, rec.key); else store.put(rec);
+        }
+      }
+    } catch (e) { tx.abort(); reject(e); return; }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Restore aborted'));
+  });
+}
