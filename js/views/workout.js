@@ -29,8 +29,9 @@ export function setWorkoutChangeHandler(fn) { onChangeCb = fn; }
 // ---- Entry points -------------------------------------------------------
 
 async function createSession(tpl) {
-  const sessions = await getAllStrength();
-  const session = buildSession({ id: uid(), template: tpl, sessions, now: Date.now(), date: toISODate() });
+  const [sessions, settings, exMap] = await Promise.all([getAllStrength(), loadSettings(), exerciseMap()]);
+  const incrementOf = (id) => incrementFor(exMap.get(id) || { equipment: 'machine' }, settings);
+  const session = buildSession({ id: uid(), template: tpl, sessions, now: Date.now(), date: toISODate(), incrementOf });
   await saveSession(session);
   await setActiveSessionId(session.id);
   onChangeCb();
@@ -232,6 +233,7 @@ function workoutView(stack, session) {
           h('p', { class: 'block__sub' }, sub),
           targetText && h('p', { class: 'block__target num' }, `${t('wk.target')}: ${targetText}`),
           lastText && h('p', { class: 'block__last num' }, `${t('wk.last')}: ${lastText}`),
+          block.bumped && h('p', { class: 'block__bumped num' }, `↑ ${t('wk.bumped')}: ${formatLoad(block.bumped.from)} → ${formatLoad(block.bumped.to)} kg`),
           orig && h('p', { class: 'block__swap' }, `${t('wk.insteadOf')} ${orig.name}`)),
         h('button', { class: 'pill-btn', type: 'button', onclick: () => openSwap(bi), 'aria-label': `${t('wk.swap')} ${ex.name}` }, `⇄ ${t('wk.swap')}`)),
       h('div', { class: 'set-cols', 'aria-hidden': 'true' },
@@ -240,8 +242,24 @@ function workoutView(stack, session) {
       h('div', { class: 'block__foot' },
         h('button', { class: 'ghost-btn', type: 'button', onclick: () => { session.exercises[bi] = addSet(block); persist(); repaintBlock(bi); } }, `+ ${t('wk.addSet')}`),
         h('button', { class: 'ghost-btn', type: 'button', disabled: block.sets.length <= 1 || null, onclick: () => { session.exercises[bi] = removeSet(block); persist(); repaintBlock(bi); } }, `− ${t('wk.removeSet')}`),
+        increaseToggle(block, ex.name),
         h('button', { class: 'ghost-btn ghost-btn--danger', type: 'button', onclick: () => removeExercise(bi, ex.name) }, `× ${t('wk.removeExercise')}`)));
     return section;
+  }
+
+  /** "Ready to increase next time" — saved with this session, read at the next one. */
+  function increaseToggle(block, name) {
+    const btn = h('button', {
+      class: 'increase-toggle', type: 'button', 'aria-pressed': String(!!block.increaseNext),
+      'aria-label': `${t('wk.increaseNext')} — ${name}`,
+      onclick: () => {
+        block.increaseNext = !block.increaseNext;
+        btn.setAttribute('aria-pressed', String(block.increaseNext));
+        persist();
+      },
+    }, h('span', { class: 'increase-toggle__box', 'aria-hidden': 'true', html: '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' }),
+      h('span', {}, `↑ ${t('wk.increaseNext')}`));
+    return btn;
   }
 
   function removeExercise(bi, name) {

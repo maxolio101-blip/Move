@@ -2,7 +2,7 @@
 import { applyI18n, t } from './strings.js';
 import { isStandalone, isPreview, registerServiceWorker } from './pwa.js';
 import { openDB, getKV, setKV, requestPersistence } from './db.js';
-import { seedIfNeeded, importPlanIfNeeded } from './seed.js';
+import { seedIfNeeded, importPlanIfNeeded, runMigrations } from './seed.js';
 import { withDefaults } from './lib/model.js';
 import { applyTheme } from './ui/theme.js';
 import { initTabs, initSheet, showUpdateBanner, onTabChange } from './ui/shell.js';
@@ -24,9 +24,10 @@ async function boot() {
   await openDB();
   const meta = await seedIfNeeded();
   await importPlanIfNeeded();
+  await runMigrations();
   if (meta.persisted !== true) {
     const persisted = await requestPersistence();
-    await setKV('meta', { ...meta, persisted });
+    await setKV('meta', { ...((await getKV('meta')) || {}), persisted });   // re-read: import/migrations just wrote to meta
   }
 
   const settings = withDefaults(await getKV('settings'));

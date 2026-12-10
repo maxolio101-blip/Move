@@ -25,3 +25,35 @@ export function remainingPlanned(items, done) {
 
 /** First planned strength template of a day, if any. */
 export const plannedTemplateId = (day) => (day?.items || []).find((i) => i.kind === 'strength')?.templateId || null;
+
+const only = (day, tplId) => (day?.items || []).length === 1 && day.items[0].kind === 'strength' && day.items[0].templateId === tplId;
+
+/**
+ * Thursday Upper B ↔ Friday Lower B, from `fromISO` on. Returns the plan days to
+ * write. Days the user edited are left alone, and so is a week whose Thursday
+ * already has a finished strength session (to avoid doing Upper B twice).
+ */
+export function swapThuFri(planDays, fromISO, strengthDoneDates = []) {
+  const by = new Map(planDays.map((d) => [d.date, d]));
+  const done = new Set(strengthDoneDates);
+  const out = [];
+  for (const thu of planDays) {
+    if (thu.date < fromISO || thu.editedAt) continue;
+    const [y, m, d] = thu.date.split('-').map(Number);
+    if (new Date(y, m - 1, d).getDay() !== 4) continue;
+    const f = new Date(y, m - 1, d + 1);
+    const friISO = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+    const fri = by.get(friISO);
+    if (!fri || fri.editedAt || done.has(thu.date)) continue;
+    if (!only(thu, 'p1-upper-b') || !only(fri, 'p1-lower-b')) continue;
+    out.push({ ...thu, items: [{ kind: 'strength', templateId: 'p1-lower-b' }] });
+    out.push({ ...fri, items: [{ kind: 'strength', templateId: 'p1-upper-b' }] });
+  }
+  return out;
+}
+
+/** Replace one exercise by another inside a template (keeps sets, reps, rest). */
+export function replaceInTemplate(tpl, fromId, toId) {
+  if (!tpl?.exercises?.some((e) => e.exerciseId === fromId)) return null;
+  return { ...tpl, exercises: tpl.exercises.map((e) => (e.exerciseId === fromId ? { ...e, exerciseId: toId } : e)) };
+}

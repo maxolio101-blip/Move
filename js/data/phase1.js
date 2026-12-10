@@ -25,6 +25,7 @@ export const EXERCISES = [
   { id: 'pec-deck-inverse', name: 'Pec deck inversé', equipment: 'machine' },
   { id: 'elevations-laterales-poulie', name: 'Élévations latérales à la poulie', equipment: 'cable' },
   { id: 'curl-barre', name: 'Curl barre', equipment: 'barbell' },
+  { id: 'curl-marteau-halteres', name: 'Curl marteau haltères', equipment: 'dumbbell' },
   { id: 'extension-triceps-derriere-tete-corde', name: 'Extension triceps derrière la tête, corde', equipment: 'cable' },
   { id: 'presse-a-cuisses', name: 'Presse à cuisses', equipment: 'machine' },
   { id: 'hip-thrust-barre', name: 'Hip thrust barre', equipment: 'barbell' },
@@ -65,7 +66,7 @@ export const TEMPLATES = [
       ex('tirage-horizontal-poulie-unilateral', 2, 10, 12, ISO),
       ex('pec-deck-inverse', 2, 12, 15, ISO),
       ex('elevations-laterales-poulie', 2, 12, 15, ISO),
-      ex('curl-barre', 2, 8, 12, ISO),
+      ex('curl-marteau-halteres', 2, 8, 12, ISO),   // was Curl barre (changed 10 Dec 2026)
       ex('extension-triceps-derriere-tete-corde', 2, 10, 15, ISO),
     ],
   },
@@ -107,7 +108,8 @@ const S = (templateId) => ({ kind: 'strength', templateId });
 const CLIMB = { kind: 'climb' }, SWIM = { kind: 'swim' };
 
 // Mon → Sun
-const WEEK = [[S('p1-upper-a')], [S('p1-lower-a')], [CLIMB], [S('p1-upper-b')], [S('p1-lower-b')], [SWIM], []];
+// Since 10 Dec 2026: Thursday Lower B, Friday Upper B (arms get two days after climbing).
+const WEEK = [[S('p1-upper-a')], [S('p1-lower-a')], [CLIMB], [S('p1-lower-b')], [S('p1-upper-b')], [SWIM], []];
 // Week 1: Monday 2 Nov (Upper) was logged in Cap 78 kg, before Move; Thursday off,
 // so Friday is a full-body session.
 const WEEK_1 = [[], [S('p1-lower-a')], [CLIMB], [], [S('p1-full-body')], [SWIM], []];
@@ -126,3 +128,7 @@ export function planDays() {
   }
   return out;
 }
+
+// ---- Migrations for installs that already imported the plan ----------------
+
+export const HAMMER = EXERCISES.find((e) => e.id === 'curl-marteau-halteres');

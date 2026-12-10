@@ -42,20 +42,24 @@ export const formatLoad = (n) => String(round2(n || 0));
 const finished = (s) => s && s.endedAt;
 
 /**
- * The completed sets of the most recent finished session that contains
- * `exerciseId` with at least one completed set. Returns [] if none.
+ * The most recent finished session block for `exerciseId` that has at least one
+ * completed set: { sets: [{reps, load}], increaseNext }. null if none.
  */
-export function lastSetsFor(sessions, exerciseId, excludeId = null) {
+export function lastBlockFor(sessions, exerciseId, excludeId = null) {
   const sorted = [...(sessions || [])].filter((s) => finished(s) && s.id !== excludeId)
     .sort((a, b) => b.startedAt - a.startedAt);
   for (const s of sorted) {
-    const sets = s.exercises
-      .filter((b) => b.exerciseId === exerciseId)
-      .flatMap((b) => b.sets.filter((x) => x.completed));
-    if (sets.length) return sets.map(({ reps, load }) => ({ reps, load }));
+    const blocks = s.exercises.filter((b) => b.exerciseId === exerciseId);
+    const sets = blocks.flatMap((b) => b.sets.filter((x) => x.completed));
+    if (sets.length) {
+      return { sets: sets.map(({ reps, load }) => ({ reps, load })), increaseNext: blocks.some((b) => b.increaseNext) };
+    }
   }
-  return [];
+  return null;
 }
+
+/** The completed sets of the most recent finished session with this exercise ([] if none). */
+export const lastSetsFor = (sessions, exerciseId, excludeId = null) => lastBlockFor(sessions, exerciseId, excludeId)?.sets || [];
 
 /**
  * Build `count` sets: values from the last session (set by set; extra sets
@@ -68,7 +72,27 @@ export function prefillSets(count, target, last) {
   });
 }
 
-export function buildSession({ id, template, sessions, now, date }) {
+/**
+ * Sets for a new block. When the last session was flagged "increase next time",
+ * every set starts at the last best load + one increment, back at the bottom of
+ * the rep range (the programme's rule: heavier, then build reps up again).
+ */
+export function nextSets(te, last, inc) {
+  if (last?.increaseNext && inc > 0) {
+    const from = maxLoadOf(last.sets);
+    const to = round2(from + inc);
+    const reps = te.reps ?? last.sets[0].reps;
+    return {
+      sets: Array.from({ length: Math.max(1, te.sets) }, () => ({ reps, load: to, completed: false })),
+      bumped: { from, to },
+    };
+  }
+  return { sets: prefillSets(te.sets, { reps: te.reps, load: te.load }, last?.sets || []), bumped: null };
+}
+
+const maxLoadOf = (sets) => sets.reduce((m, s) => Math.max(m, s.load || 0), 0);
+
+export function buildSession({ id, template, sessions, now, date, incrementOf = () => 0 }) {
   return {
     id,
     date,
@@ -78,13 +102,18 @@ export function buildSession({ id, template, sessions, now, date }) {
     endedAt: null,
     restEndsAt: null,
     restTotal: 0,
-    exercises: template.exercises.map((te, i) => ({
-      key: `${i}-${te.exerciseId}`,
-      exerciseId: te.exerciseId,
-      substitutedFrom: null,
-      target: { sets: te.sets, reps: te.reps, repsMax: te.repsMax ?? null, restSec: te.restSec ?? null },
-      sets: prefillSets(te.sets, { reps: te.reps, load: te.load }, lastSetsFor(sessions, te.exerciseId)),
-    })),
+    exercises: template.exercises.map((te, i) => {
+      const next = nextSets(te, lastBlockFor(sessions, te.exerciseId), incrementOf(te.exerciseId));
+      return {
+        key: `${i}-${te.exerciseId}`,
+        exerciseId: te.exerciseId,
+        substitutedFrom: null,
+        target: { sets: te.sets, reps: te.reps, repsMax: te.repsMax ?? null, restSec: te.restSec ?? null },
+        increaseNext: false,
+        bumped: next.bumped,
+        sets: next.sets,
+      };
+    }),
   };
 }
 
@@ -92,14 +121,14 @@ export function buildSession({ id, template, sessions, now, date }) {
 export function swapBlock(block, newExerciseId, sessions) {
   const original = block.substitutedFrom || block.exerciseId;
   if (newExerciseId === original) {
-    return { ...block, exerciseId: original, substitutedFrom: null };
+    return { ...block, exerciseId: original, substitutedFrom: null, increaseNext: false };
   }
   const last = lastSetsFor(sessions, newExerciseId);
   const sets = block.sets.map((s, i) => {
     const src = last.length ? last[Math.min(i, last.length - 1)] : { reps: s.reps, load: 0 };
     return { reps: src.reps, load: src.load, completed: false };
   });
-  return { ...block, exerciseId: newExerciseId, substitutedFrom: original, sets };
+  return { ...block, exerciseId: newExerciseId, substitutedFrom: original, sets, increaseNext: false, bumped: null };
 }
 
 export function addSet(block) {

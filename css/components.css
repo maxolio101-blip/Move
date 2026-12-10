@@ -636,3 +636,26 @@
 .btn--danger-fill { background: var(--danger); color: #fff; }
 .stepper--compact { width: 152px; height: var(--tap); grid-template-columns: var(--tap) 1fr var(--tap); background: var(--fill); }
 .stepper--compact .stepper__value { display: grid; place-items: center; font-size: 17px; }
+
+/* ---------- Increase next time ------------------------------------------ */
+
+.increase-toggle {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--tap);
+  margin-top: var(--s-1);
+  border-radius: var(--r-sm);
+  background: var(--fill);
+  font-size: 15px; font-weight: 650; color: var(--text-2);
+  transition: background-color var(--dur-fast) linear, color var(--dur-fast) linear;
+}
+.increase-toggle__box {
+  width: 22px; height: 22px; border-radius: 6px; flex: none;
+  display: grid; place-items: center;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.increase-toggle__box svg { width: 14px; height: 14px; opacity: 0; transform: scale(0.4); transition: transform var(--dur) var(--ease-spring), opacity var(--dur-fast) linear; }
+.increase-toggle[aria-pressed="true"] { background: var(--steps-soft); color: var(--steps); }
+.increase-toggle[aria-pressed="true"] .increase-toggle__box { background: var(--steps); box-shadow: none; color: var(--on-accent); }
+.increase-toggle[aria-pressed="true"] .increase-toggle__box svg { opacity: 1; transform: scale(1); }
+.block__bumped { font-size: 13px; font-weight: 700; color: var(--steps); margin-top: 1px; }

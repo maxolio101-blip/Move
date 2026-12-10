@@ -174,7 +174,7 @@ assert.equal(pd[0].date, '2026-11-02'); assert.equal(pd.at(-1).date, '2026-12-27
 assert.deepEqual(pd.slice(0, 7).map((d) => d.items.map((i) => i.templateId || i.kind).join() || 'rest'),
   ['rest', 'p1-lower-a', 'climb', 'rest', 'p1-full-body', 'swim', 'rest']);
 assert.deepEqual(pd.slice(7, 14).map((d) => d.items.map((i) => i.templateId || i.kind).join() || 'rest'),
-  ['p1-upper-a', 'p1-lower-a', 'climb', 'p1-upper-b', 'p1-lower-b', 'swim', 'rest']);
+  ['p1-upper-a', 'p1-lower-a', 'climb', 'p1-lower-b', 'p1-upper-b', 'swim', 'rest']);
 assert.deepEqual(countPlanned(pd.slice(0, 7)), { gym: 2, climbing: 1, swim: 1 });
 assert.deepEqual(countPlanned(pd.slice(7, 14)), { gym: 4, climbing: 1, swim: 1 });
 const exIds = new Set(EXERCISES.map((e) => e.id));
@@ -265,3 +265,46 @@ assert.equal(backupFilename(new Date(2026, 11, 10)), 'move-backup-2026-12-10.jso
 assert.equal(backupAgeDays(null, Date.UTC(2026, 11, 1), Date.UTC(2026, 11, 10)), 9);
 assert.equal(backupAgeDays(Date.UTC(2026, 11, 9), 0, Date.UTC(2026, 11, 10)), 1);
 console.log('0.6 tests passed');
+
+// ---- 0.7: increase next time, hammer curl, Thu/Fri swap -------------------
+import { swapThuFri, replaceInTemplate } from '../js/lib/plan.js';
+
+// increase flag → next session +1 increment, bottom of the rep range
+const press = { exerciseId: 'semi-incline-db-press', sets: 3, reps: 8, repsMax: 10, restSec: 120, load: 0 };
+const prevS = { id: 'p', date: '2026-12-07', startedAt: 1, endedAt: 2, exercises: [{ exerciseId: 'semi-incline-db-press', increaseNext: true,
+  sets: [{ reps: 10, load: 17.5, completed: true }, { reps: 10, load: 17.5, completed: true }, { reps: 9, load: 17.5, completed: true }] }] };
+const nx = W.buildSession({ id: 'n', template: { id: 't', name: 'T', exercises: [press] }, sessions: [prevS], now: 3, date: '2026-12-10', incrementOf: () => 2 });
+assert.deepEqual(nx.exercises[0].sets.map((x) => [x.reps, x.load]), [[8, 19.5], [8, 19.5], [8, 19.5]]);
+assert.deepEqual(nx.exercises[0].bumped, { from: 17.5, to: 19.5 });
+assert.equal(nx.exercises[0].increaseNext, false);
+// without the flag: same as before
+const nx2 = W.buildSession({ id: 'n', template: { id: 't', name: 'T', exercises: [press] }, sessions: [{ ...prevS, exercises: [{ ...prevS.exercises[0], increaseNext: false }] }], now: 3, date: '2026-12-10', incrementOf: () => 2 });
+assert.deepEqual(nx2.exercises[0].sets.map((x) => [x.reps, x.load]), [[10, 17.5], [10, 17.5], [9, 17.5]]);
+assert.equal(nx2.exercises[0].bumped, null);
+// old sessions (no flag field) still work
+assert.equal(W.lastBlockFor([prevS], 'semi-incline-db-press').increaseNext, true);
+assert.equal(W.lastBlockFor([], 'x'), null);
+
+// hammer curl replaces curl barre in Upper B, keeps sets/reps/rest
+const oldUB = { id: 'p1-upper-b', exercises: [{ exerciseId: 'developpe-couche-halteres', sets: 3 }, { exerciseId: 'curl-barre', sets: 2, reps: 8, repsMax: 12, restSec: 90, load: 0 }] };
+const newUB = replaceInTemplate(oldUB, 'curl-barre', 'curl-marteau-halteres');
+assert.deepEqual(newUB.exercises[1], { exerciseId: 'curl-marteau-halteres', sets: 2, reps: 8, repsMax: 12, restSec: 90, load: 0 });
+assert.equal(replaceInTemplate(newUB, 'curl-barre', 'curl-marteau-halteres'), null);       // idempotent
+assert.ok(TEMPLATES.find((x) => x.id === 'p1-upper-b').exercises.some((e) => e.exerciseId === 'curl-marteau-halteres'));
+
+// Thu/Fri swap on an OLD plan (before 0.7): from today, skipping edited days and a Thursday already trained
+const oldPlan = pd.map((d) => {
+  const [y, m, dd] = d.date.split('-').map(Number); const wd = new Date(y, m - 1, dd).getDay();
+  if (d.week > 1 && wd === 4) return { ...d, items: [{ kind: 'strength', templateId: 'p1-upper-b' }] };
+  if (d.week > 1 && wd === 5) return { ...d, items: [{ kind: 'strength', templateId: 'p1-lower-b' }] };
+  return d;
+});
+let sw = swapThuFri(oldPlan, '2026-12-10');
+assert.deepEqual(sw.map((d) => `${d.date}:${d.items[0].templateId}`),
+  ['2026-12-10:p1-lower-b', '2026-12-11:p1-upper-b', '2026-12-17:p1-lower-b', '2026-12-18:p1-upper-b', '2026-12-24:p1-lower-b', '2026-12-25:p1-upper-b']);
+sw = swapThuFri(oldPlan, '2026-12-10', ['2026-12-10']);           // Upper B already done today → this week untouched
+assert.equal(sw[0].date, '2026-12-17');
+const edited = oldPlan.map((d) => (d.date === '2026-12-24' ? { ...d, editedAt: 1 } : d));
+assert.equal(swapThuFri(edited, '2026-12-10').length, 4);            // user-edited week left alone
+assert.equal(swapThuFri(pd, '2026-12-10').length, 0);                // new plans are already swapped
+console.log('0.7 tests passed');

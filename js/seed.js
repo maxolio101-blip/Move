@@ -1,6 +1,9 @@
 import { getKV, setKV, transaction, openDB } from './db.js';
 import { DEFAULT_SETTINGS, SEED_EXERCISES, SEED_TEMPLATES } from './lib/model.js';
 import * as P1 from './data/phase1.js';
+import { swapThuFri, replaceInTemplate } from './lib/plan.js';
+import { toISODate } from './lib/date.js';
+import { getAll, put } from './db.js';
 
 /** First-launch setup. Idempotent: does nothing once `meta.seededAt` exists. */
 export async function seedIfNeeded() {
@@ -52,4 +55,30 @@ export async function importPlanIfNeeded() {
 
   await setKV('meta', { ...((await getKV('meta')) || {}), plansImported: [...done, P1.PLAN_ID] });
   return true;
+}
+
+/**
+ * One-time changes to data already on the phone. Each runs once (tracked in
+ * meta.migrations) and only edits plan/template records — never sessions,
+ * habits or weigh-ins, so the history is untouched.
+ */
+export async function runMigrations() {
+  const meta = (await getKV('meta')) || {};
+  const done = meta.migrations || [];
+  const applied = [];
+
+  if (!done.includes('2026-12-10-hammer-thu-fri') && (meta.plansImported || []).includes(P1.PLAN_ID)) {
+    // 1. Curl marteau haltères replaces Curl barre in Upper B (Curl barre stays in the exercise list).
+    if (!(await getAll('exercises')).some((e) => e.id === P1.HAMMER.id)) await put('exercises', { ...P1.HAMMER, increment: null });
+    const tpls = await getAll('templates');
+    const ub = replaceInTemplate(tpls.find((x) => x.id === 'p1-upper-b'), 'curl-barre', P1.HAMMER.id);
+    if (ub) await put('templates', ub);
+    // 2. Thursday Lower B, Friday Upper B — from today on.
+    const strength = (await getAll('strength')).filter((x) => x.endedAt).map((x) => x.date);
+    for (const day of swapThuFri(await getAll('plan'), toISODate(), strength)) await put('plan', day);
+    applied.push('2026-12-10-hammer-thu-fri');
+  }
+
+  if (applied.length) await setKV('meta', { ...((await getKV('meta')) || {}), migrations: [...done, ...applied] });
+  return applied;
 }

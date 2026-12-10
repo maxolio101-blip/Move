@@ -199,6 +199,8 @@ const en = {
     resume: 'Resume workout',
     last: 'Last',
     target: 'Target',
+    increaseNext: 'Increase load next time',
+    bumped: 'Load increased',
     removeExercise: 'Remove exercise',
     removeExerciseConfirm: 'Remove “{name}” from this session? The template stays unchanged.',
     lastExercise: 'A workout needs at least one exercise. Discard it instead.',
