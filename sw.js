@@ -2,7 +2,7 @@
 // On every deploy: bump VERSION here AND APP_VERSION in js/version.js,
 // and add any new file to ASSETS.
 
-const VERSION = 'move-v0.8.0';
+const VERSION = 'move-v0.8.1';
 
 const ASSETS = [
   './',

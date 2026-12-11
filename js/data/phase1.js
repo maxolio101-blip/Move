@@ -46,7 +46,7 @@ export const TEMPLATES = [
       ex('developpe-couche-barre', 2, 8, 12, ISO),
       ex('elevations-laterales-halteres', 2, 12, 15, ISO),
       ex('extension-triceps-poulie-haute-corde', 2, 10, 15, ISO),
-      ex('curl-incline-halteres', 2, 10, 12, ISO),
+      ex('curl-marteau-halteres', 2, 10, 12, ISO),   // was Curl incliné haltères (changed 11 Dec 2026)
     ],
   },
   {

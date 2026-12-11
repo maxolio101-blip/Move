@@ -356,3 +356,9 @@ assert.ok(rt.every((d) => d.date >= '2026-12-14'));
 assert.ok(rt.length > 0 && rt.every((d) => d.items[0].templateId === 'p1-lower-b-2'));
 assert.equal(retargetTemplate(planOld.map((d) => (d.date === '2026-12-18' ? { ...d, editedAt: 1 } : d)), 'p1-lower-b', 'p1-lower-b-2', '2026-12-14').some((d) => d.date === '2026-12-18'), false);
 console.log('0.8 tests passed');
+
+// ---- 0.8.1: curl marteau in Upper A ----------------------------------------
+const UA = TEMPLATES.find((x) => x.id === 'p1-upper-a');
+assert.deepEqual(UA.exercises.at(-1), { exerciseId: 'curl-marteau-halteres', sets: 2, reps: 10, repsMax: 12, restSec: 90, load: 0 });
+assert.ok(!TEMPLATES.some((tp) => tp.exercises.some((e) => e.exerciseId === 'curl-incline-halteres' || e.exerciseId === 'curl-barre')));
+console.log('0.8.1 tests passed');

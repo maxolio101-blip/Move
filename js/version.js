@@ -1,2 +1,2 @@
 // Bump together with VERSION in sw.js on every deploy.
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.8.1';

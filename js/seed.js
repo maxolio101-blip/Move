@@ -102,6 +102,15 @@ export async function runMigrations() {
     applied.push('2026-12-11-lower-b-v2');
   }
 
+  // 0.8.1: Curl marteau haltères replaces Curl incliné haltères in Upper A (same 2 × 10–12, 90 s).
+  // No Upper A is left this week, so the template is edited in place; sessions keep their own copy.
+  if (!done.includes('2026-12-11-upper-a-hammer') && (meta.plansImported || []).includes(P1.PLAN_ID)) {
+    if (!(await getAll('exercises')).some((e) => e.id === P1.HAMMER.id)) await put('exercises', { ...P1.HAMMER, increment: null });
+    const ua = replaceInTemplate((await getAll('templates')).find((x) => x.id === 'p1-upper-a'), 'curl-incline-halteres', P1.HAMMER.id);
+    if (ua) await put('templates', ua);
+    applied.push('2026-12-11-upper-a-hammer');
+  }
+
   if (applied.length) await setKV('meta', { ...((await getKV('meta')) || {}), migrations: [...done, ...applied] });
   return applied;
 }
