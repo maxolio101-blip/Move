@@ -308,7 +308,7 @@ const edited = oldPlan.map((d) => (d.date === '2026-12-24' ? { ...d, editedAt: 1
 assert.equal(swapThuFri(edited, '2026-12-10').length, 4);            // user-edited week left alone
 assert.equal(swapThuFri(pd, '2026-12-14').length, 0);                // new plans are already swapped from week 7
 assert.equal(plannedTemplateId(pd.find((d) => d.date === '2026-12-10')), 'p1-upper-b');
-assert.equal(plannedTemplateId(pd.find((d) => d.date === '2026-12-17')), 'p1-lower-b');
+assert.equal(plannedTemplateId(pd.find((d) => d.date === '2026-12-17')), 'p1-lower-b-2');
 console.log('0.7 tests passed');
 
 // ---- 0.7.1: swap starts next week; restore this week on phones that ran 0.7.0
@@ -321,3 +321,38 @@ assert.deepEqual(restoreDays(after070, R).map((d) => `${d.date}:${d.items[0].tem
 assert.equal(restoreDays(oldPlan, R).length, 0);                                       // already right
 assert.equal(restoreDays(after070.map((d) => (d.date === '2026-12-11' ? { ...d, editedAt: 1 } : d)), R).length, 1);   // respects edits
 console.log('0.7.1 tests passed');
+
+// ---- 0.8: superset, Lower B v2 from 14 Dec --------------------------------
+import { retargetTemplate } from '../js/lib/plan.js';
+const LB2 = TEMPLATES.find((x) => x.id === 'p1-lower-b-2');
+assert.deepEqual(LB2.exercises.map((e) => e.exerciseId),
+  ['hip-thrust-barre', 'presse-a-cuisses', 'leg-curl-allonge', 'releves-de-jambes-suspendu', 'fente-bulgare-halteres', 'mollets-debout']);
+const oldLB = TEMPLATES.find((x) => x.id === 'p1-lower-b');
+// sets/reps unchanged for the exercises kept from the old Lower B
+for (const e of LB2.exercises.filter((x) => x.exerciseId !== 'mollets-debout')) {
+  const o = oldLB.exercises.find((x) => x.exerciseId === e.exerciseId);
+  assert.deepEqual([e.sets, e.reps, e.repsMax], [o.sets, o.reps, o.repsMax], e.exerciseId);
+}
+const ssS = W.buildSession({ id: 's', template: LB2, sessions: [], now: 1, date: '2026-12-17' });
+assert.equal(W.supersetInfo(ssS.exercises, 0), null);
+assert.deepEqual(W.supersetInfo(ssS.exercises, 4), { group: 'A', pos: 0, size: 2, members: [4, 5] });
+assert.equal(W.restAfter(ssS.exercises, 4, 90), 0);                 // fentes → straight to calves
+assert.equal(W.restAfter(ssS.exercises, 5, 90), 90);                // 90 s after the pair
+assert.equal(W.restAfter(ssS.exercises, 0, 90), 120);               // normal exercise keeps its rest
+assert.deepEqual(W.nextInSuperset(ssS.exercises, 4, 0), { bi: 5, si: 0 });   // A1 set 1 → A2 set 1
+assert.deepEqual(W.nextInSuperset(ssS.exercises, 5, 0), { bi: 4, si: 1 });   // A2 set 1 → A1 set 2
+assert.equal(W.nextInSuperset(ssS.exercises, 5, 1), null);                   // last set of the pair
+assert.equal(W.nextInSuperset(ssS.exercises, 0, 0), null);
+assert.equal(W.formatTarget({ ...ssS.exercises[4].target, restSec: null }), '2 × 8–10');
+// a lone group member (partner removed) behaves like a normal exercise
+const lone = ssS.exercises.slice(0, 5);
+assert.equal(W.supersetInfo(lone, 4), null);
+assert.equal(W.restAfter(lone, 4, 90), 90);
+
+// retarget: old installs point Lower B at v2 from 14 Dec only
+const planOld = oldPlan;     // pre-0.7 shape, Lower B = p1-lower-b everywhere
+const rt = retargetTemplate(swapThuFri(planOld, '2026-12-14').length ? planOld : planOld, 'p1-lower-b', 'p1-lower-b-2', '2026-12-14');
+assert.ok(rt.every((d) => d.date >= '2026-12-14'));
+assert.ok(rt.length > 0 && rt.every((d) => d.items[0].templateId === 'p1-lower-b-2'));
+assert.equal(retargetTemplate(planOld.map((d) => (d.date === '2026-12-18' ? { ...d, editedAt: 1 } : d)), 'p1-lower-b', 'p1-lower-b-2', '2026-12-14').some((d) => d.date === '2026-12-18'), false);
+console.log('0.8 tests passed');

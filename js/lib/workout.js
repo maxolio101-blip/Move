@@ -109,6 +109,7 @@ export function buildSession({ id, template, sessions, now, date, incrementOf = 
         exerciseId: te.exerciseId,
         substitutedFrom: null,
         target: { sets: te.sets, reps: te.reps, repsMax: te.repsMax ?? null, restSec: te.restSec ?? null },
+        group: te.group || null,          // superset id, shared by the paired exercises
         increaseNext: false,
         bumped: next.bumped,
         sets: next.sets,
@@ -226,10 +227,46 @@ export function formatLast(sets, isBodyweight = false) {
   return sets.map((s) => `${s.reps}×${isBodyweight && !s.load ? 'BW' : formatLoad(s.load)}`).join(' · ') + (sets.some((s) => s.load) ? ' kg' : '');
 }
 
+/** 120 → '2 min', 90 → '90 s'. */
+export const formatRest = (sec) => (sec % 60 === 0 ? `${sec / 60} min` : `${sec} s`);
+
 /** '3 × 8–10 · 2 min' from a block target; null if none. */
 export function formatTarget(target) {
   if (!target) return null;
   const reps = target.repsMax && target.repsMax !== target.reps ? `${target.reps}–${target.repsMax}` : `${target.reps}`;
-  const rest = target.restSec ? (target.restSec % 60 === 0 ? `${target.restSec / 60} min` : `${target.restSec} s`) : null;
+  const rest = target.restSec ? formatRest(target.restSec) : null;
   return [`${target.sets} × ${reps}`, rest].filter(Boolean).join(' · ');
+}
+
+// ---- Supersets ---------------------------------------------------------------
+// Exercises sharing a `group` form a superset, done in alternation:
+// A1 set 1 → A2 set 1 → (rest) → A1 set 2 → A2 set 2 → (rest).
+
+/** { group, pos, size, members } for the block at `bi`, or null if it isn't in a superset of 2+. */
+export function supersetInfo(exercises, bi) {
+  const g = exercises[bi]?.group;
+  if (!g) return null;
+  const members = exercises.map((b, i) => (b.group === g ? i : -1)).filter((i) => i >= 0);
+  if (members.length < 2) return null;
+  return { group: g, pos: members.indexOf(bi), size: members.length, members };
+}
+
+/** Rest after a completed set: none inside a superset, the pair's rest after its last exercise. */
+export function restAfter(exercises, bi, defaultSec) {
+  const ss = supersetInfo(exercises, bi);
+  if (ss && ss.pos < ss.size - 1) return 0;
+  const sec = exercises[bi]?.target?.restSec;
+  return sec > 0 ? sec : defaultSec;
+}
+
+/** Where to go after completing set `si` of block `bi` in a superset: { bi, si } or null. */
+export function nextInSuperset(exercises, bi, si) {
+  const ss = supersetInfo(exercises, bi);
+  if (!ss) return null;
+  if (ss.pos < ss.size - 1) {
+    const nb = ss.members[ss.pos + 1];
+    return si < exercises[nb].sets.length ? { bi: nb, si } : null;
+  }
+  const first = ss.members[0];
+  return si + 1 < exercises[first].sets.length ? { bi: first, si: si + 1 } : null;
 }

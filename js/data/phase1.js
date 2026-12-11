@@ -71,7 +71,7 @@ export const TEMPLATES = [
     ],
   },
   {
-    id: 'p1-lower-b', name: 'Lower B', order: 4,
+    id: 'p1-lower-b', name: 'Lower B (until 13 Dec)', order: 6,
     exercises: [
       ex('presse-a-cuisses', 3, 10, 12, MAIN),
       ex('hip-thrust-barre', 3, 8, 12, MAIN),
@@ -79,6 +79,19 @@ export const TEMPLATES = [
       ex('fente-bulgare-halteres', 2, 8, 10, ISO),
       ex('mollets-assis', 2, 12, 15, ISO),
       ex('releves-de-jambes-suspendu', 2, 10, 15, ISO),
+    ],
+  },
+  {
+    // From 14 Dec 2026: hip thrust first; Bulgarian split squat + standing calves
+    // as a superset at the end (no rest between, 90 s after the pair).
+    id: 'p1-lower-b-2', name: 'Lower B', order: 4,
+    exercises: [
+      ex('hip-thrust-barre', 3, 8, 12, MAIN),
+      ex('presse-a-cuisses', 3, 10, 12, MAIN),
+      ex('leg-curl-allonge', 2, 10, 15, ISO),
+      ex('releves-de-jambes-suspendu', 2, 10, 15, ISO),
+      { ...ex('fente-bulgare-halteres', 2, 8, 10, 0), group: 'A' },
+      { ...ex('mollets-debout', 2, 12, 15, ISO), group: 'A' },
     ],
   },
   {
@@ -110,7 +123,7 @@ const CLIMB = { kind: 'climb' }, SWIM = { kind: 'swim' };
 // Mon → Sun
 const WEEK = [[S('p1-upper-a')], [S('p1-lower-a')], [CLIMB], [S('p1-upper-b')], [S('p1-lower-b')], [SWIM], []];
 // From week 7 (14 Dec 2026): Thursday Lower B, Friday Upper B (arms get two days after climbing).
-const WEEK_LATE = [[S('p1-upper-a')], [S('p1-lower-a')], [CLIMB], [S('p1-lower-b')], [S('p1-upper-b')], [SWIM], []];
+const WEEK_LATE = [[S('p1-upper-a')], [S('p1-lower-a')], [CLIMB], [S('p1-lower-b-2')], [S('p1-upper-b')], [SWIM], []];
 // Week 1: Monday 2 Nov (Upper) was logged in Cap 78 kg, before Move; Thursday off,
 // so Friday is a full-body session.
 const WEEK_1 = [[], [S('p1-lower-a')], [CLIMB], [], [S('p1-full-body')], [SWIM], []];
@@ -133,3 +146,4 @@ export function planDays() {
 // ---- Migrations for installs that already imported the plan ----------------
 
 export const HAMMER = EXERCISES.find((e) => e.id === 'curl-marteau-halteres');
+export const LOWER_B_2 = TEMPLATES.find((x) => x.id === 'p1-lower-b-2');

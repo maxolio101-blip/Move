@@ -64,3 +64,9 @@ export function restoreDays(planDays, wanted) {
     && (d.items || []).every((i) => i.kind === 'strength'))
     .map((d) => ({ ...d, items: [{ kind: 'strength', templateId: wanted[d.date] }] }));
 }
+
+/** Point planned days from `fromISO` on at another template (user-edited days untouched). */
+export function retargetTemplate(planDays, fromId, toId, fromISO) {
+  return planDays.filter((d) => d.date >= fromISO && !d.editedAt && (d.items || []).some((i) => i.kind === 'strength' && i.templateId === fromId))
+    .map((d) => ({ ...d, items: d.items.map((i) => (i.kind === 'strength' && i.templateId === fromId ? { ...i, templateId: toId } : i)) }));
+}

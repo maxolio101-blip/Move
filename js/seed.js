@@ -1,7 +1,7 @@
 import { getKV, setKV, transaction, openDB } from './db.js';
 import { DEFAULT_SETTINGS, SEED_EXERCISES, SEED_TEMPLATES } from './lib/model.js';
 import * as P1 from './data/phase1.js';
-import { swapThuFri, replaceInTemplate, restoreDays } from './lib/plan.js';
+import { swapThuFri, replaceInTemplate, restoreDays, retargetTemplate } from './lib/plan.js';
 
 const SWAP_FROM = '2026-12-14';
 const RESTORE = { '2026-12-10': 'p1-upper-b', '2026-12-11': 'p1-lower-b' };
@@ -89,6 +89,17 @@ export async function runMigrations() {
     applied.push('2026-12-10-restore-week-50');
   } else if (applied.includes('2026-12-10-hammer-thu-fri')) {
     applied.push('2026-12-10-restore-week-50');   // nothing to restore: the swap above started next week
+  }
+
+  // 0.8: new Lower B (hip thrust first, superset at the end) from Monday 14 Dec.
+  // The old template stays — renamed — for this week and for the history.
+  if (!done.includes('2026-12-11-lower-b-v2') && (meta.plansImported || []).includes(P1.PLAN_ID)) {
+    const tpls = await getAll('templates');
+    if (!tpls.some((x) => x.id === P1.LOWER_B_2.id)) await put('templates', structuredClone(P1.LOWER_B_2));
+    const old = tpls.find((x) => x.id === 'p1-lower-b');
+    if (old && old.name === 'Lower B') await put('templates', { ...old, name: 'Lower B (until 13 Dec)', order: 6 });
+    for (const day of retargetTemplate(await getAll('plan'), 'p1-lower-b', P1.LOWER_B_2.id, '2026-12-14')) await put('plan', day);
+    applied.push('2026-12-11-lower-b-v2');
   }
 
   if (applied.length) await setKV('meta', { ...((await getKV('meta')) || {}), migrations: [...done, ...applied] });

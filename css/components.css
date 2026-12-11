@@ -659,3 +659,16 @@
 .increase-toggle[aria-pressed="true"] .increase-toggle__box { background: var(--steps); box-shadow: none; color: var(--on-accent); }
 .increase-toggle[aria-pressed="true"] .increase-toggle__box svg { opacity: 1; transform: scale(1); }
 .block__bumped { font-size: 13px; font-weight: 700; color: var(--steps); margin-top: 1px; }
+
+/* ---------- Superset --------------------------------------------------------- */
+
+.block--ss { box-shadow: inset 4px 0 0 var(--strength); }
+.wk-blocks .block--ss-first:not(.block--ss-last) { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+.wk-blocks .block--ss:not(.block--ss-first) { margin-top: calc(-1 * var(--s-4) + 4px); border-top-left-radius: 6px; border-top-right-radius: 6px; }
+.block__ss {
+  display: inline-block; margin-bottom: 4px;
+  padding: 1px 8px; border-radius: var(--r-pill);
+  background: var(--strength-soft); color: var(--strength);
+  font-size: 12px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.set-row.is-next .set-done { box-shadow: 0 0 0 3px var(--strength); }

@@ -11,7 +11,7 @@ import { incrementFor } from '../lib/model.js';
 import {
   buildSession, swapBlock, addSet, removeSet, stepLoad, stepReps, parseLoad, parseReps,
   formatLoad, restRemaining, elapsed, sessionStats, loadIncreases, firstOpenBlock,
-  propagate, lastSetsFor, formatLast, formatTarget,
+  propagate, lastSetsFor, formatLast, formatTarget, formatRest, supersetInfo, restAfter, nextInSuperset,
 } from '../lib/workout.js';
 import { unlockAudio, beep, keepAwake } from '../ui/sound.js';
 import {
@@ -198,9 +198,15 @@ function workoutView(stack, session) {
           doneBtn.setAttribute('aria-pressed', String(set.completed));
           row.classList.toggle('is-done', set.completed);
           if (set.completed) {
-            const sec = block.target?.restSec || settings.restTimerSec;
-            session.restEndsAt = Date.now() + sec * 1000;
-            session.restTotal = sec;
+            const sec = restAfter(session.exercises, bi, settings.restTimerSec);
+            if (sec > 0) {
+              session.restEndsAt = Date.now() + sec * 1000;
+              session.restTotal = sec;
+            } else {
+              session.restEndsAt = null;          // superset: straight to the next exercise
+            }
+            const next = nextInSuperset(session.exercises, bi, si);
+            if (next) goToSet(next.bi, next.si);
           }
           persist(); tick();
         },
@@ -223,12 +229,22 @@ function workoutView(stack, session) {
       `±${formatLoad(inc)} kg`,
     ].filter(Boolean).join(' · ');
 
-    const targetText = formatTarget(block.substitutedFrom ? null : block.target);
+    const ss = supersetInfo(session.exercises, bi);
+    let targetText = formatTarget(block.substitutedFrom ? null : (ss ? { ...block.target, restSec: null } : block.target));
+    if (ss) {
+      const partner = exMap.get(session.exercises[ss.members[(ss.pos + 1) % ss.size]].exerciseId)?.name || '';
+      const tail = ss.pos < ss.size - 1
+        ? t('wk.ssThen').replace('{name}', partner)
+        : t('wk.ssRest').replace('{rest}', formatRest(restAfter(session.exercises, bi, settings.restTimerSec)));
+      targetText = [targetText, tail].filter(Boolean).join(' · ');
+    }
     const lastText = formatLast(lastSetsFor(sessions, block.exerciseId, session.id), isBW);
 
-    const section = h('section', { class: 'block', 'data-block': bi, 'aria-labelledby': `blk-${bi}` },
+    const ssClass = ss ? ` block--ss${ss.pos === 0 ? ' block--ss-first' : ''}${ss.pos === ss.size - 1 ? ' block--ss-last' : ''}` : '';
+    const section = h('section', { class: `block${ssClass}`, 'data-block': bi, 'aria-labelledby': `blk-${bi}` },
       h('header', { class: 'block__head' },
         h('div', { class: 'block__titles' },
+          ss && h('p', { class: 'block__ss' }, `${t('wk.superset')} ${ss.group}${ss.pos + 1}`),
           h('h3', { class: 'block__name', id: `blk-${bi}` }, ex.name),
           h('p', { class: 'block__sub' }, sub),
           targetText && h('p', { class: 'block__target num' }, `${t('wk.target')}: ${targetText}`),
@@ -245,6 +261,18 @@ function workoutView(stack, session) {
         increaseToggle(block, ex.name),
         h('button', { class: 'ghost-btn ghost-btn--danger', type: 'button', onclick: () => removeExercise(bi, ex.name) }, `× ${t('wk.removeExercise')}`)));
     return section;
+  }
+
+ /** Bring a set row into view (superset alternation). */
+  function goToSet(bi, si) {
+    const row = blocksEl.querySelector(`[data-block="${bi}"] .set-list > li:nth-child(${si + 1})`);
+    if (!row) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => {
+      row.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+      row.classList.add('is-next');
+      setTimeout(() => row.classList.remove('is-next'), 1200);
+    }, 120);
   }
 
   /** "Ready to increase next time" — saved with this session, read at the next one. */
