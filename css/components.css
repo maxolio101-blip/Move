@@ -170,7 +170,7 @@
 
 .banner {
   position: fixed;
-  z-index: 30;
+  z-index: 45;          /* above the sheet: the update banner must stay visible during a workout */
   left: calc(var(--safe-left) + var(--s-3));
   right: calc(var(--safe-right) + var(--s-3));
   bottom: calc(var(--safe-bottom) + var(--tabbar-h) + var(--s-3));
@@ -672,3 +672,9 @@
   font-size: 12px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase;
 }
 .set-row.is-next .set-done { box-shadow: 0 0 0 3px var(--strength); }
+
+/* While a sheet (workout) is open, the banner moves to the top so it never covers the rest bar. */
+.app:has(.sheet-layer:not([hidden])) .banner {
+  top: calc(var(--safe-top) + 72px);   /* just below the sheet header (Hide / Finish stay usable) */
+  bottom: auto;
+}
