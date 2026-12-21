@@ -16,7 +16,7 @@ import {
 import { unlockAudio, beep, keepAwake } from '../ui/sound.js';
 import {
   loadSettings, exerciseMap, getAllStrength, getSession, saveSession, deleteSession,
-  setActiveSessionId, getTemplate,
+  setActiveSessionId, getTemplate, getAllPlan,
 } from '../repo.js';
 import { templatePickerView, exercisePickerView } from './templates.js';
 
@@ -29,9 +29,12 @@ export function setWorkoutChangeHandler(fn) { onChangeCb = fn; }
 // ---- Entry points -------------------------------------------------------
 
 async function createSession(tpl) {
-  const [sessions, settings, exMap] = await Promise.all([getAllStrength(), loadSettings(), exerciseMap()]);
+  const [sessions, settings, exMap, plan] = await Promise.all([getAllStrength(), loadSettings(), exerciseMap(), getAllPlan()]);
   const incrementOf = (id) => incrementFor(exMap.get(id) || { equipment: 'machine' }, settings);
-  const session = buildSession({ id: uid(), template: tpl, sessions, now: Date.now(), date: toISODate(), incrementOf });
+  const today = toISODate();
+  // Programme start loads: the latest plan day (up to today) that defines them.
+  const loadPlan = plan.filter((d) => d.date <= today && d.loadFrom).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+  const session = buildSession({ id: uid(), template: tpl, sessions, now: Date.now(), date: today, incrementOf, loadPlan });
   await saveSession(session);
   await setActiveSessionId(session.id);
   onChangeCb();
@@ -233,8 +236,9 @@ function workoutView(stack, session) {
     let targetText = formatTarget(block.substitutedFrom ? null : (ss ? { ...block.target, restSec: null } : block.target));
     if (ss) {
       const partner = exMap.get(session.exercises[ss.members[(ss.pos + 1) % ss.size]].exerciseId)?.name || '';
+      const within = restAfter(session.exercises, bi, settings.restTimerSec);
       const tail = ss.pos < ss.size - 1
-        ? t('wk.ssThen').replace('{name}', partner)
+        ? t('wk.ssThen').replace('{rest}', within > 0 ? formatRest(within) : t('wk.noRest')).replace('{name}', partner)
         : t('wk.ssRest').replace('{rest}', formatRest(restAfter(session.exercises, bi, settings.restTimerSec)));
       targetText = [targetText, tail].filter(Boolean).join(' · ');
     }
@@ -249,6 +253,7 @@ function workoutView(stack, session) {
           h('p', { class: 'block__sub' }, sub),
           targetText && h('p', { class: 'block__target num' }, `${t('wk.target')}: ${targetText}`),
           lastText && h('p', { class: 'block__last num' }, `${t('wk.last')}: ${lastText}`),
+          block.programStart && h('p', { class: 'block__bumped num' }, `${t('wk.programStart')}: ${formatLoad(block.programStart.load)} kg${block.programStart.factor < 1 ? ` (−${Math.round((1 - block.programStart.factor) * 100)} %)` : ''}`),
           block.bumped && h('p', { class: 'block__bumped num' }, `↑ ${t('wk.bumped')}: ${formatLoad(block.bumped.from)} → ${formatLoad(block.bumped.to)} kg`),
           orig && h('p', { class: 'block__swap' }, `${t('wk.insteadOf')} ${orig.name}`)),
         h('button', { class: 'pill-btn', type: 'button', onclick: () => openSwap(bi), 'aria-label': `${t('wk.swap')} ${ex.name}` }, `⇄ ${t('wk.swap')}`)),

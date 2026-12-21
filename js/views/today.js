@@ -65,7 +65,8 @@ function planCard() {
 
   const weekNo = day?.week;
   const head = h('div', { class: 'card__head' },
-    h('h2', { class: 'card__title' }, weekNo ? `${t('plan.title')} · ${t('plan.week')} ${weekNo}/8` : t('plan.title')),
+    h('h2', { class: 'card__title' }, day?.label ? `${t('plan.title')} · ${day.label}`
+      : weekNo ? `${t('plan.title')} · ${t('plan.week')} ${weekNo}/8` : t('plan.title')),
     h('span', { class: 'card__meta' }, t('plan.today')));
 
   let title, sub, main;
@@ -90,7 +91,8 @@ function planCard() {
     main = day ? null : h('button', { class: 'btn btn--lg btn--block btn--strength', type: 'button', onclick: () => startOrResume(null) }, icon, t('actions.startWorkout'));
   }
 
-  const guidance = weekNo ? GUIDANCE[Math.min(3, Math.floor((weekNo - 1) / 2))] : null;
+  // Phase 2 days carry their own note; phase 1 days use the programme's 2-week guidance.
+  const guidance = day?.note || (weekNo ? GUIDANCE[Math.min(3, Math.floor((weekNo - 1) / 2))] : null);
   return h('section', { class: 'card plan-card' },
     head,
     h('p', { class: 'plan-card__title' }, title),

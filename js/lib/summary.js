@@ -78,9 +78,13 @@ export function buildSummary(data, { period, todayISO, settings, exMap, habitLab
   const lines = [title(r)];
 
   // Plan week(s)
-  const weeksInPlan = [...new Set((data.plan || []).filter((d) => d.date >= r.start && d.date <= r.end && d.week).map((d) => d.week))].sort((a, b) => a - b);
-  if (weeksInPlan.length === 1) lines.push(`Plan: Phase 1 · week ${weeksInPlan[0]}/8`);
-  else if (weeksInPlan.length > 1) lines.push(`Plan: Phase 1 · weeks ${weeksInPlan[0]}–${weeksInPlan.at(-1)}/8`);
+  const inPeriod = (data.plan || []).filter((d) => d.date >= r.start && d.date <= r.end).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const parts = [];
+  const weeksInPlan = [...new Set(inPeriod.filter((d) => d.week && !d.label).map((d) => d.week))].sort((a, b) => a - b);
+  if (weeksInPlan.length === 1) parts.push(`Phase 1 · week ${weeksInPlan[0]}/8`);
+  else if (weeksInPlan.length > 1) parts.push(`Phase 1 · weeks ${weeksInPlan[0]}–${weeksInPlan.at(-1)}/8`);
+  for (const l of new Set(inPeriod.filter((d) => d.label).map((d) => d.label))) parts.push(l);
+  if (parts.length) lines.push(`Plan: ${parts.join(' → ')}`);
 
   // Gym
   const plural = (n, k) => (n === 1 && !(tg && tg[k] > 1) ? '' : 's');

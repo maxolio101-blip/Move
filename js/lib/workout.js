@@ -77,7 +77,17 @@ export function prefillSets(count, target, last) {
  * every set starts at the last best load + one increment, back at the bottom of
  * the rep range (the programme's rule: heavier, then build reps up again).
  */
-export function nextSets(te, last, inc) {
+export function nextSets(te, last, inc, programStart = null) {
+  // Phase-2 programme start load (−10 % in S1), rounded to the exercise's step.
+  if (programStart && te.programLoad > 0) {
+    const raw = te.programLoad * (programStart.factor ?? 1);
+    const load = programStart.factor === 1 || !(inc > 0) ? round2(raw) : round2(Math.round(raw / inc) * inc);
+    return {
+      sets: Array.from({ length: Math.max(1, te.sets) }, () => ({ reps: te.reps, load, completed: false })),
+      bumped: null,
+      programStart: { load, factor: programStart.factor ?? 1 },
+    };
+  }
   if (last?.increaseNext && inc > 0) {
     const from = maxLoadOf(last.sets);
     const to = round2(from + inc);
@@ -85,14 +95,25 @@ export function nextSets(te, last, inc) {
     return {
       sets: Array.from({ length: Math.max(1, te.sets) }, () => ({ reps, load: to, completed: false })),
       bumped: { from, to },
+      programStart: null,
     };
   }
-  return { sets: prefillSets(te.sets, { reps: te.reps, load: te.load }, last?.sets || []), bumped: null };
+  return { sets: prefillSets(te.sets, { reps: te.reps, load: te.load }, last?.sets || []), bumped: null, programStart: null };
 }
 
 const maxLoadOf = (sets) => sets.reduce((m, s) => Math.max(m, s.load || 0), 0);
 
-export function buildSession({ id, template, sessions, now, date, incrementOf = () => 0 }) {
+/** True if a finished session dated ≥ `fromISO` has a completed set of this exercise. */
+export function doneSince(sessions, exerciseId, fromISO) {
+  return (sessions || []).some((s) => finished(s) && s.date >= fromISO
+    && s.exercises.some((b) => b.exerciseId === exerciseId && b.sets.some((x) => x.completed)));
+}
+
+/**
+ * loadPlan: { loadFrom, loadFactor } from the plan (phase 2). An exercise with a
+ * programLoad starts at it (× factor) until it has been done since loadFrom.
+ */
+export function buildSession({ id, template, sessions, now, date, incrementOf = () => 0, loadPlan = null }) {
   return {
     id,
     date,
@@ -103,7 +124,9 @@ export function buildSession({ id, template, sessions, now, date, incrementOf = 
     restEndsAt: null,
     restTotal: 0,
     exercises: template.exercises.map((te, i) => {
-      const next = nextSets(te, lastBlockFor(sessions, te.exerciseId), incrementOf(te.exerciseId));
+      const start = loadPlan?.loadFrom && te.programLoad > 0 && !doneSince(sessions, te.exerciseId, loadPlan.loadFrom)
+        ? { factor: loadPlan.loadFactor ?? 1 } : null;
+      const next = nextSets(te, lastBlockFor(sessions, te.exerciseId), incrementOf(te.exerciseId), start);
       return {
         key: `${i}-${te.exerciseId}`,
         exerciseId: te.exerciseId,
@@ -112,6 +135,7 @@ export function buildSession({ id, template, sessions, now, date, incrementOf = 
         group: te.group || null,          // superset id, shared by the paired exercises
         increaseNext: false,
         bumped: next.bumped,
+        programStart: next.programStart || null,
         sets: next.sets,
       };
     }),
@@ -251,10 +275,13 @@ export function supersetInfo(exercises, bi) {
   return { group: g, pos: members.indexOf(bi), size: members.length, members };
 }
 
-/** Rest after a completed set: none inside a superset, the pair's rest after its last exercise. */
+/**
+ * Rest after a completed set. Inside a superset: the exercise's own rest
+ * (45 s in phase 2, 0 = straight on); after the last exercise: the pair's rest.
+ */
 export function restAfter(exercises, bi, defaultSec) {
   const ss = supersetInfo(exercises, bi);
-  if (ss && ss.pos < ss.size - 1) return 0;
+  if (ss && ss.pos < ss.size - 1) return exercises[bi]?.target?.restSec > 0 ? exercises[bi].target.restSec : 0;
   const sec = exercises[bi]?.target?.restSec;
   return sec > 0 ? sec : defaultSec;
 }

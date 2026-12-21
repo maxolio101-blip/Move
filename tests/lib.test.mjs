@@ -362,3 +362,59 @@ const UA = TEMPLATES.find((x) => x.id === 'p1-upper-a');
 assert.deepEqual(UA.exercises.at(-1), { exerciseId: 'curl-marteau-halteres', sets: 2, reps: 10, repsMax: 12, restSec: 90, load: 0 });
 assert.ok(!TEMPLATES.some((tp) => tp.exercises.some((e) => e.exerciseId === 'curl-incline-halteres' || e.exerciseId === 'curl-barre')));
 console.log('0.8.1 tests passed');
+
+// ---- 0.9: décharge, reprise, phase 2 ---------------------------------------
+import * as P2 from '../js/data/phase2.js';
+const p2 = P2.planDays();
+assert.equal(p2.length, 70);
+assert.equal(p2[0].date, '2026-12-28'); assert.equal(p2.at(-1).date, '2027-03-07');
+assert.ok(!p2.some((d) => pd.some((x) => x.date === d.date)));                 // no overlap with phase 1
+const kinds = (from, n) => p2.slice(from, from + n).map((d) => d.items.map((i) => i.templateId || i.kind).join() || 'rest');
+assert.deepEqual(kinds(0, 7), ['climb', 'climb', 'rest', 'rest', 'rest', 'rest', 'rest']);
+assert.deepEqual(kinds(7, 7), ['p2r-corps-av', 'rest', 'p2r-corps', 'rest', 'p2r-corps-av', 'rest', 'rest']);
+assert.deepEqual(kinds(14, 7), ['p2-upper-a', 'p2-lower-a', 'climb', 'p2-lower-b', 'p2-upper-b', 'swim', 'rest']);
+assert.deepEqual(kinds(63, 7), ['p2-upper-a-s8', 'p2-lower-a-s8', 'climb', 'p2-lower-b-s8', 'p2-upper-b-s8', 'swim', 'rest']);
+assert.equal(p2[14].label, 'Phase 2 · S1/8'); assert.equal(p2[14].loadFactor, 0.9);
+assert.equal(p2[21].loadFrom, '2027-01-18'); assert.equal(p2[21].loadFactor, 1);
+const exIds2 = new Set([...EXERCISES, ...P2.EXERCISES].map((e) => e.id));
+for (const tp of P2.TEMPLATES) for (const e of tp.exercises) assert.ok(exIds2.has(e.exerciseId), `${tp.id}: ${e.exerciseId}`);
+const T2 = Object.fromEntries(P2.TEMPLATES.map((x) => [x.id, x]));
+assert.equal(T2['p2-upper-b'].exercises.some((e) => e.exerciseId === 'curl-marteau-halteres'), false);   // palier P1
+assert.deepEqual(T2['p2-upper-a'].exercises.at(-1), { exerciseId: 'curl-marteau-halteres', sets: 2, reps: 12, repsMax: 12, restSec: 90, load: 0 });
+assert.ok(!T2['p2r-corps-av'].exercises.some((e) => /curl/.test(e.exerciseId)));                          // reprise: no curls
+assert.deepEqual(T2['p2-upper-b-s8'].exercises.map((e) => e.sets), [2, 2, 1, 2, 1, 1, 1, 1]);              // half the sets
+// supersets: two pairs in Upper A, 3-member B in Upper B, 45 s between, 90 s after
+const sA = W.buildSession({ id: 'a', template: T2['p2-upper-a'], sessions: [], now: 1, date: '2027-01-11' });
+assert.deepEqual(W.supersetInfo(sA.exercises, 3).members, [3, 4]);
+assert.deepEqual(W.supersetInfo(sA.exercises, 5).members, [5, 6]);
+assert.equal(W.restAfter(sA.exercises, 3, 90), 45); assert.equal(W.restAfter(sA.exercises, 4, 90), 90);
+const sB = W.buildSession({ id: 'b', template: T2['p2-upper-b'], sessions: [], now: 1, date: '2027-01-15' });
+assert.deepEqual(W.supersetInfo(sB.exercises, 5).members, [5, 6, 7]);
+assert.deepEqual(W.nextInSuperset(sB.exercises, 5, 0), { bi: 6, si: 0 });
+assert.deepEqual(W.nextInSuperset(sB.exercises, 7, 0), { bi: 5, si: 1 });
+assert.equal(W.nextInSuperset(sB.exercises, 5, 1), null);                     // partners have 1 set only
+assert.equal(W.restAfter(sB.exercises, 6, 90), 45); assert.equal(W.restAfter(sB.exercises, 7, 90), 90);
+// phase-1 Lower B superset (fentes restSec 0) still goes straight on
+assert.equal(W.restAfter(ssS.exercises, 4, 90), 0);
+
+// programme start loads: S1 −10 % rounded to the step, S2 exact, then history
+const inc2 = (id) => ({ 'semi-incline-db-press': 2, 'developpe-couche-barre': 2.5, 'elevations-laterales-halteres': 2, 'extension-triceps-haltere-tete': 2 }[id] || 2.5);
+const p2s1 = W.buildSession({ id: 'p2s1', template: T2['p2-upper-a'], sessions: [prevS], now: 5, date: '2027-01-11', incrementOf: inc2, loadPlan: { loadFrom: '2027-01-11', loadFactor: 0.9 } });
+assert.deepEqual(p2s1.exercises.map((b) => b.sets[0].load), [20, 0, 50, 12, 0, 22, 0, 0]);
+assert.deepEqual(p2s1.exercises[0].programStart, { load: 20, factor: 0.9 });
+assert.equal(p2s1.exercises[0].sets[0].reps, 8);
+assert.equal(p2s1.exercises[1].programStart, null);                              // no programme load (PDC)
+p2s1.endedAt = 6; p2s1.exercises.forEach((b) => b.sets.forEach((x) => { x.completed = true; }));
+const p2s2 = W.buildSession({ id: 'p2s2', template: T2['p2-upper-a'], sessions: [prevS, p2s1], now: 7, date: '2027-01-18', incrementOf: inc2, loadPlan: { loadFrom: '2027-01-18', loadFactor: 1 } });
+assert.deepEqual(p2s2.exercises.map((b) => b.sets[0].load), [22, 0, 55, 12.5, 0, 25, 0, 0]);
+p2s2.endedAt = 8; p2s2.exercises.forEach((b) => b.sets.forEach((x) => { x.completed = true; x.load += 0; }));
+p2s2.exercises[0].sets.forEach((x) => { x.load = 24; x.reps = 10; });
+const p2s3 = W.buildSession({ id: 'p2s3', template: T2['p2-upper-a'], sessions: [prevS, p2s1, p2s2], now: 9, date: '2027-01-25', incrementOf: inc2, loadPlan: { loadFrom: '2027-01-18', loadFactor: 1 } });
+assert.deepEqual(p2s3.exercises[0].sets.map((x) => [x.reps, x.load]), [[10, 24], [10, 24], [10, 24]]);       // own values from now on
+assert.equal(p2s3.exercises[0].programStart, null);
+assert.equal(W.buildSession({ id: 'x', template: T2['p2-upper-b'], sessions: [], now: 1, date: '2027-01-15', incrementOf: () => 2.5, loadPlan: { loadFrom: '2027-01-18', loadFactor: 1 } }).exercises[3].sets[0].load, 7.9);
+
+// summary label
+const mdP2 = buildSummary({ plan: p2 }, { period: 'thisWeek', todayISO: '2027-01-13', settings: withDefaults(null), exMap: new Map(), habitLabels: {}, consistency: null });
+assert.equal(mdP2.split('\n')[1], 'Plan: Phase 2 · S1/8');
+console.log('0.9 tests passed');

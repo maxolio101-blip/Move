@@ -1,6 +1,7 @@
 import { getKV, setKV, transaction, openDB } from './db.js';
 import { DEFAULT_SETTINGS, SEED_EXERCISES, SEED_TEMPLATES } from './lib/model.js';
 import * as P1 from './data/phase1.js';
+import * as P2 from './data/phase2.js';
 import { swapThuFri, replaceInTemplate, restoreDays, retargetTemplate } from './lib/plan.js';
 
 const SWAP_FROM = '2026-12-14';
@@ -109,6 +110,24 @@ export async function runMigrations() {
     const ua = replaceInTemplate((await getAll('templates')).find((x) => x.id === 'p1-upper-a'), 'curl-incline-halteres', P1.HAMMER.id);
     if (ua) await put('templates', ua);
     applied.push('2026-12-11-upper-a-hammer');
+  }
+
+  // 0.9: décharge, reprise légère and phase 2 (28.12.2026 → 07.03.2027).
+  // Adds exercises, templates and plan days only where missing; phase-1 templates
+  // get a "· Phase 1" suffix so the picker isn't ambiguous. Sessions untouched.
+  if (!done.includes('2026-12-21-phase2')) {
+    const exs = new Set((await getAll('exercises')).map((e) => e.id));
+    for (const e of P2.EXERCISES) if (!exs.has(e.id)) await put('exercises', { ...e, increment: null });
+    const tpls = await getAll('templates');
+    const have = new Set(tpls.map((x) => x.id));
+    for (const tp of P2.TEMPLATES) if (!have.has(tp.id)) await put('templates', structuredClone(tp));
+    const P1_NAMES = { 'p1-upper-a': 'Upper A', 'p1-lower-a': 'Lower A', 'p1-upper-b': 'Upper B', 'p1-lower-b-2': 'Lower B' };
+    for (const tp of tpls) {
+      if (P1_NAMES[tp.id] && tp.name === P1_NAMES[tp.id]) await put('templates', { ...tp, name: `${tp.name} · Phase 1`, order: 20 + (tp.order || 0) });
+    }
+    const days = new Set((await getAll('plan')).map((d) => d.date));
+    for (const d of P2.planDays()) if (!days.has(d.date)) await put('plan', d);
+    applied.push('2026-12-21-phase2');
   }
 
   if (applied.length) await setKV('meta', { ...((await getKV('meta')) || {}), migrations: [...done, ...applied] });

@@ -2,7 +2,7 @@
 // On every deploy: bump VERSION here AND APP_VERSION in js/version.js,
 // and add any new file to ASSETS.
 
-const VERSION = 'move-v0.8.2';
+const VERSION = 'move-v0.9.0';
 
 const ASSETS = [
   './',
@@ -24,6 +24,7 @@ const ASSETS = [
   './js/views/export.js',
   './js/lib/plan.js',
   './js/data/phase1.js',
+  './js/data/phase2.js',
   './js/ui/habits.js',
   './js/ui/sound.js',
   './js/views/calendar.js',
