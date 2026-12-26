@@ -130,6 +130,17 @@ export async function runMigrations() {
     applied.push('2026-12-21-phase2');
   }
 
+  // 0.10: Résistance courte replaces the climbing content, 28.12 → 07.03 (user-edited days untouched).
+  if (!done.includes('2026-12-26-resistance')) {
+    const wanted = Object.fromEntries(P2.planDays().filter((d) => d.items.some((i) => i.kind === 'climb' && i.mode)).map((d) => [d.date, d]));
+    for (const day of await getAll('plan')) {
+      const w = wanted[day.date];
+      if (!w || day.editedAt) continue;
+      if ((day.items || []).length === 1 && day.items[0].kind === 'climb') await put('plan', { ...day, items: w.items, note: w.note });
+    }
+    applied.push('2026-12-26-resistance');
+  }
+
   if (applied.length) await setKV('meta', { ...((await getKV('meta')) || {}), migrations: [...done, ...applied] });
   return applied;
 }

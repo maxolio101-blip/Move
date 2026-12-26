@@ -88,6 +88,38 @@ const en = {
 
   min: 'min',
 
+  res: {
+    title: 'Résistance courte',
+    resume: 'Resume climbing session',
+    routes: 'routes', climbs: 'climbs',
+    route: 'Route', climb: 'Climb', grade: 'Grade',
+    total: 'Total',
+    routeHint: '3 climbs in a row, no pause · squeeze your fists on each descent',
+    warmup: 'Warm-up 15–20 min: mobility, then 4–5 routes 5a–6a. Then 3 different routes at your max sent grade (currently 6a+, maybe 6b); 10 min rest between routes.',
+    cooldown: 'Cool-down 10 min.',
+    restRoutes: 'Rest before next route', nextRoute: 'Next route',
+    minus1: 'Rest minus 1 minute', plus1: 'Rest plus 1 minute',
+    pain: 'Elbow pain (0–10)',
+    painStop: 'Above 2/10: stop climbing for today.',
+    noPain: 'Elbow pain not entered. Finish anyway?',
+    finishConfirm: 'Finish this climbing session?',
+    saved: 'Climbing session saved',
+    discard: 'Discard session',
+    discardConfirm: 'Discard this climbing session? Its climbs will be deleted.',
+  },
+
+  prog: {
+    empty: 'Your Résistance courte sessions will appear here.',
+    resTitle: 'Résistance courte',
+    perSession: 'total per session',
+    atGrade: 'At equal grade',
+    perRoute: 'per route',
+    routes: 'routes',
+    elbow: 'elbow',
+    table: 'Show as table',
+    date: 'Date', total: 'Total', grades: 'Grades',
+  },
+
   plan: {
     title: 'Plan',
     week: 'Week',

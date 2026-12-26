@@ -1,6 +1,7 @@
 // Data access used by the views. Every write goes to IndexedDB immediately.
 import { get, put, getKV, getKeyRange, getByDateRange, getAll, del, setKV } from './db.js';
 import { withDefaults, HABITS } from './lib/model.js';
+import { doneClimbs } from './lib/climb.js';
 
 export async function loadSettings() { return withDefaults(await getKV('settings')); }
 
@@ -31,7 +32,7 @@ export async function loadRange(from, to) {
     getByDateRange('swims', from, to),
     getKeyRange('habits', from, to),
   ]);
-  return { strength, climbs, swims, habits };
+  return { strength, climbs: doneClimbs(climbs), swims, habits };
 }
 
 // ---- Exercises & templates ---------------------------------------------
@@ -78,7 +79,7 @@ export const loadWeek = (dates) => loadRange(dates[0], dates[dates.length - 1]);
 /** Everything needed for the consistency score (all time). */
 export async function loadActivity() {
   const [strength, climbs, swims] = await Promise.all([getAll('strength'), getAll('climbs'), getAll('swims')]);
-  return { strength, climbs, swims };
+  return { strength, climbs: doneClimbs(climbs), swims };
 }
 
 // ---- Body weight --------------------------------------------------------
@@ -93,14 +94,14 @@ export const deleteWeight = (date) => del('weights', date);
 export const saveClimb = (c) => put('climbs', c);
 export const saveSwim = (s) => put('swims', s);
 export async function lastOf(store) {
-  const all = await getAll(store);
+  const all = (await getAll(store)).filter((r) => !r.draft && r.kind !== 'resistance');   // quick-log defaults only
   return all.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.createdAt || 0) - (a.createdAt || 0)))[0] || null;
 }
 export async function sessionsOn(date) {
   const [strength, climbs, swims] = await Promise.all([
     getByDateRange('strength', date, date), getByDateRange('climbs', date, date), getByDateRange('swims', date, date),
   ]);
-  return { strength: strength.filter((s) => s.endedAt), climbs, swims };
+  return { strength: strength.filter((s) => s.endedAt), climbs: doneClimbs(climbs), swims };
 }
 
 // ---- Settings -----------------------------------------------------------
@@ -119,4 +120,12 @@ export const getPlanDay = (date) => get('plan', date);
 export async function setPlanDay(date, items) {
   const cur = (await get('plan', date)) || { date };
   await put('plan', { ...cur, date, items, editedAt: Date.now() });
+}
+
+export const getAllClimbs = () => getAll('climbs');
+export const getClimb = (id) => get('climbs', id);
+export async function getActiveClimbId() { return ((await getKV('meta')) || {}).activeClimbId || null; }
+export async function setActiveClimbId(id) {
+  const meta = (await getKV('meta')) || {};
+  await setKV('meta', { ...meta, activeClimbId: id });
 }

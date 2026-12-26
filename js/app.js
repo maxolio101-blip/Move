@@ -8,7 +8,9 @@ import { applyTheme } from './ui/theme.js';
 import { initTabs, initSheet, showUpdateBanner, onTabChange } from './ui/shell.js';
 import { renderToday, refreshTodayIfStale } from './views/today.js';
 import { setWorkoutChangeHandler, startOrResume } from './views/workout.js';
-import { getActiveSessionId } from './repo.js';
+import { getActiveSessionId, getActiveClimbId } from './repo.js';
+import { startOrResumeResistance, setResistanceChangeHandler } from './views/resistance.js';
+import { renderProgress } from './views/progress.js';
 import { renderSettings } from './views/settings.js';
 
 async function boot() {
@@ -37,15 +39,17 @@ async function boot() {
   initSheet();
 
   const refreshSettings = () => renderSettings({ standalone, onGoalChange: renderToday });
-  onTabChange((tab) => { if (tab === 'settings') refreshSettings(); });
+  onTabChange((tab) => { if (tab === 'settings') refreshSettings(); if (tab === 'progress') renderProgress(); });
   initTabs();
   setWorkoutChangeHandler(() => renderToday());
+  setResistanceChangeHandler(() => renderToday());
   await renderToday();
   refreshSettings();
 
   // A workout was in progress when the app was closed: reopen it exactly there.
   const activeId = await getActiveSessionId();
   if (activeId) startOrResume(activeId);
+  else if (await getActiveClimbId()) startOrResumeResistance();     // climbing session in progress
 
   // Day rollover while the app sat in the background (iOS keeps PWAs alive).
   document.addEventListener('visibilitychange', () => {

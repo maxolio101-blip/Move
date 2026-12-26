@@ -418,3 +418,38 @@ assert.equal(W.buildSession({ id: 'x', template: T2['p2-upper-b'], sessions: [],
 const mdP2 = buildSummary({ plan: p2 }, { period: 'thisWeek', todayISO: '2027-01-13', settings: withDefaults(null), exMap: new Map(), habitLabels: {}, consistency: null });
 assert.equal(mdP2.split('\n')[1], 'Plan: Phase 2 · S1/8');
 console.log('0.9 tests passed');
+
+// ---- 0.10: Résistance courte ---------------------------------------------
+import * as CL from '../js/lib/climb.js';
+const p2b = P2.planDays();
+const climbDays = p2b.filter((d) => d.items.some((i) => i.kind === 'climb'));
+assert.deepEqual(climbDays.map((d) => `${d.date.slice(5)}:${d.items[0].mode}${d.items[0].routes ? d.items[0].routes : ''}`),
+  ['12-28:resistance3', '12-29:easy', '01-13:resistance3', '01-20:resistance3', '01-27:resistance3', '02-03:resistance3', '02-10:resistance3', '02-17:resistance3', '02-24:resistance3', '03-03:resistance2']);
+assert.ok(!p2b.some((d) => d.date >= '2027-01-04' && d.date <= '2027-01-10' && d.items.some((i) => i.kind === 'climb')));
+assert.match(p2b.find((d) => d.date === '2027-03-03').note, /2 voies/);
+
+const rs = CL.newResistance({ id: 'r1', date: '2027-01-13', routes: 3, now: 1, lastGrades: ['6a+', '6a+', '6b'] });
+assert.deepEqual(rs.routes.map((r) => r.grade), ['6a+', '6a+', '6b']);
+assert.equal(rs.draft, true);
+rs.routes[0].climbs = [100, 50, 20];
+assert.equal(CL.routeTotal(rs.routes[0]), 1.7);                      // the spec's example
+assert.equal(CL.routeComplete(rs.routes[0]), true);
+assert.equal(CL.firstOpenRoute(rs), 1);
+rs.routes[1].climbs = [100, 70, 40]; rs.routes[2].climbs = [80, 30, 10];
+assert.equal(CL.sessionTotal(rs), 5); assert.equal(CL.sessionMax(rs), 9);
+assert.equal(CL.bestSent(rs), '6a+');                                  // 6b never at 100 %
+assert.equal(CL.formatRoutes(1.7), '1.7'); assert.equal(CL.formatRoutes(3), '3');
+assert.equal(CL.sessionMax(CL.newResistance({ id: 'x', date: 'd', routes: 2, now: 1 })), 6);
+// drafts are excluded from counts; finished ones count as a climb
+const legacy = { id: 'q', date: '2027-01-06', location: 'indoor', grade: '6b' };
+assert.deepEqual(CL.doneClimbs([legacy, rs]).map((c) => c.id), ['q']);
+const rsDone = { ...rs, draft: false, endedAt: 2, elbowPain: 1 };
+assert.equal(CL.resistanceSeries([legacy, rsDone])[0].total, 5);
+assert.deepEqual(CL.routesAtGrade([rsDone], '6a+').map((r) => r.total), [1.7, 2.1]);
+assert.deepEqual(CL.gradesUsed([rsDone]), ['6a+', '6b']);
+assert.deepEqual(CL.lastGrades([legacy, rsDone]), ['6a+', '6a+', '6b']);
+assert.equal(consistency({ climbs: [rs] }, T4, '2027-01-13').pct, null);                       // draft ignored
+assert.equal(summarizeWeek(weekDates(new Date(2027, 0, 13)), { climbs: [rs, rsDone] }, withDefaults(null), '2027-01-13').done.climbing, 1);
+const mdR = buildSummary({ climbs: [rsDone], plan: p2b }, { period: 'thisWeek', todayISO: '2027-01-14', settings: withDefaults(null), exMap: new Map(), habitLabels: {}, consistency: null });
+assert.ok(mdR.includes('  - Résistance courte 13 Jan: 5/9 routes (6a+, 6a+, 6b) · elbow 1/10'), mdR);
+console.log('0.10 tests passed');

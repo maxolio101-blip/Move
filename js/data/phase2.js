@@ -114,7 +114,12 @@ export const TEMPLATES = [
 const ELBOW_P2 = 'Coude : douleur ≤ 2/10 pendant l’effort et pas pire le lendemain, sinon arrêter l’exercice.';
 const RULES_P2 = 'RIR 2–3 (dernière série RIR 1 possible, jamais d’échec sur le tirage). Double progression : monter la charge quand toutes les séries atteignent le haut de la fourchette.';
 const HAMMER_P1 = 'Curl marteau : palier P1 — lundi seulement, 2 × 12 très léger (RIR 4).';
-const CLIMB_P2 = 'Échauffement 15–20 min (mobilité, 4–5 voies 5a–6a) · Volume 30 min (3–4 voies 6b–6c) · Projet 30–40 min (6c+/7a par sections, 3–5 min de repos) · Retour au calme 10 min. Pas de poutre, d’arquées en force, de jetés ni de dévers raides.';
+// Résistance courte (since 26 Dec 2026) replaces the climbing content below.
+export const RES_NOTE = 'Résistance courte : échauffement 15–20 min (mobilité, 4–5 voies 5a–6a) · 3 voies différentes au niveau max enchaîné (actuellement 6a+, voire 6b) : chaque voie = 3 montées de suite sans pause, serrer les poings à chaque descente, 10 min de repos entre deux voies · retour au calme 10 min. Coude : arrêter au-delà de 2/10.';
+export const RES_NOTE_2 = RES_NOTE.replace('3 voies différentes', '2 voies différentes (décharge)');
+export const EASY_NOTE = 'Escalade facile, sans résistance.';
+export const RES = (routes = 3) => ({ kind: 'climb', mode: 'resistance', routes });
+const CLIMB_P2_OLD = 'Échauffement 15–20 min (mobilité, 4–5 voies 5a–6a) · Volume 30 min (3–4 voies 6b–6c) · Projet 30–40 min (6c+/7a par sections, 3–5 min de repos) · Retour au calme 10 min. Pas de poutre, d’arquées en force, de jetés ni de dévers raides.';
 const WEEK_NOTE = {
   1: 'S1 : charges −10 %, RIR 3.',
   2: 'S2–S4 : charges de départ.', 3: 'S2–S4 : charges de départ.', 4: 'S2–S4 : charges de départ.',
@@ -136,10 +141,9 @@ export function planDays() {
 
   // Décharge 28.12–03.01
   const lD = 'Décharge';
-  const climbD = 'Escalade (matinée) : voies faciles, pas d’arquées ni de bras bloqués. Stop si coude > 3/10.';
   const restD = 'Repos. Yoga léger optionnel (pas d’appui en hyperextension du coude).';
-  day(at(2026, 12, 28), [CLIMB], lD, climbD);
-  day(at(2026, 12, 29), [CLIMB], lD, climbD);
+  day(at(2026, 12, 28), [RES(3)], lD, RES_NOTE);
+  day(at(2026, 12, 29), [{ kind: 'climb', mode: 'easy' }], lD, EASY_NOTE);
   for (let i = 30; i <= 31; i++) day(at(2026, 12, i), [], lD, restD);
   for (let i = 1; i <= 3; i++) day(at(2027, 1, i), [], lD, restD);
 
@@ -165,7 +169,7 @@ export function planDays() {
     const base = w === 8 ? `${WEEK_NOTE[8]} ${ELBOW_P2}` : `${WEEK_NOTE[w]} ${RULES_P2} ${ELBOW_P2}`;   // S8: no progression rules
     day(d(0), [S(`p2-upper-a${s8}`)], label, `${base} ${HAMMER_P1}`, load);
     day(d(1), [S(`p2-lower-a${s8}`)], label, base, load);
-    day(d(2), [CLIMB], label, `${CLIMB_P2} ${ELBOW_P2}`, load);
+    day(d(2), [RES(w === 8 ? 2 : 3)], label, w === 8 ? RES_NOTE_2 : RES_NOTE, load);
     day(d(3), [S(`p2-lower-b${s8}`)], label, base, load);
     day(d(4), [S(`p2-upper-b${s8}`)], label, base, load);
     day(d(5), [SWIM], label, 'Natation 30 min facile.', load);

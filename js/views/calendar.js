@@ -10,6 +10,7 @@ import { HABITS } from '../lib/model.js';
 import { parseLoad, formatLoad } from '../lib/workout.js';
 import { loadRange, getHabits, getWeights, getWeight, saveWeight, deleteWeight, sessionsOn, getPlanRange, getPlanDay, setPlanDay, getTemplates } from '../repo.js';
 import { remainingPlanned } from '../lib/plan.js';
+import { isResistance, sessionTotal, sessionMax, formatRoutes } from '../lib/climb.js';
 
 // ---- Month --------------------------------------------------------------
 
@@ -131,7 +132,9 @@ function dayView(stack, date, onChanged) {
 
     const rows = [
       ...sessions.strength.map((s) => [`${s.templateName}`, formatDuration((s.endedAt || s.startedAt) - s.startedAt), 'strength']),
-      ...sessions.climbs.map((c) => [`${t('climb.session')} · ${t(`climb.${c.location || 'indoor'}`)}`, [c.grade, c.durationMin && `${c.durationMin} ${t('min')}`].filter(Boolean).join(' · '), 'climb']),
+      ...sessions.climbs.map((c) => (isResistance(c)
+        ? [t('res.title'), `${formatRoutes(sessionTotal(c))} / ${sessionMax(c)} · ${c.routes.map((r) => r.grade).join(' ')}`, 'climb']
+        : [`${t('climb.session')} · ${t(`climb.${c.location || 'indoor'}`)}`, [c.grade, c.durationMin && `${c.durationMin} ${t('min')}`].filter(Boolean).join(' · '), 'climb'])),
       ...sessions.swims.map((s) => [t('swim.session'), [s.durationMin && `${s.durationMin} ${t('min')}`, s.distanceM && `${s.distanceM} m`].filter(Boolean).join(' · '), 'swim']),
     ];
 

@@ -30,7 +30,7 @@ export function summarizeWeek(dates, data, settings, todayISO, plan = []) {
     return m;
   };
   const gym = byDate((data.strength || []).filter((s) => s.endedAt));   // only finished sessions count
-  const climb = byDate(data.climbs);
+  const climb = byDate((data.climbs || []).filter((c) => !c.draft));
   const swim = byDate(data.swims);
   const habits = new Map((data.habits || []).map((h) => [h.date, h]));
 

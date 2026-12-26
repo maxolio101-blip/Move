@@ -21,7 +21,7 @@ export async function summaryText(period) {
     loadSettings(), exerciseMap(),
   ]);
   const today = toISODate();
-  const data = { strength, climbs, swims, habits, weights, plan };
+  const data = { strength, climbs: climbs.filter((c) => !c.draft), swims, habits, weights, plan };
   return buildSummary(data, {
     period, todayISO: today, settings, exMap,
     habitLabels: Object.fromEntries(HABITS.map((k) => [k, t(`habits.${k}`)])),

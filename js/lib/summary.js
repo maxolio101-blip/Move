@@ -5,6 +5,7 @@ import { HABITS, GRADES } from './model.js';
 import { formatLast, lastSetsFor, formatLoad } from './workout.js';
 import { countPlanned } from './plan.js';
 import { weekTargets } from './week.js';
+import { isResistance, sessionTotal, sessionMax, formatRoutes } from './climb.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -45,7 +46,7 @@ function title(r) {
 function stats(data, from, to) {
   const inR = (d) => d >= from && d <= to;
   const gym = (data.strength || []).filter((s) => s.endedAt && inR(s.date));
-  const climbs = (data.climbs || []).filter((c) => inR(c.date));
+  const climbs = (data.climbs || []).filter((c) => inR(c.date) && !c.draft);
   const swims = (data.swims || []).filter((s) => inR(s.date));
   const weights = (data.weights || []).filter((w) => inR(w.date));
   const best = climbs.map((c) => c.grade).filter(Boolean).sort((a, b) => GRADES.indexOf(b) - GRADES.indexOf(a))[0] || null;
@@ -112,6 +113,17 @@ export function buildSummary(data, { period, todayISO, settings, exMap, habitLab
   if (cur.bestGrade) climbBits.push(` — best grade sent ${cur.bestGrade}`);
   climbBits.push(` (prev ${prev.climbs.length}${prev.bestGrade ? ` · ${prev.bestGrade}` : ''})`);
   lines.push(climbBits.join(''));
+  // Résistance courte: total per session (routes climbed out of 9), grades
+  const res = cur.climbs.filter(isResistance).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const resPrev = prev.climbs.filter(isResistance);
+  for (const c of res) {
+    const g = c.routes.map((r) => r.grade);
+    lines.push(`  - Résistance courte ${fromISODate(c.date).getDate()} ${MONTHS[fromISODate(c.date).getMonth()]}: ${formatRoutes(sessionTotal(c))}/${sessionMax(c)} routes (${g.join(', ')})${c.elbowPain != null ? ` · elbow ${c.elbowPain}/10` : ''}`);
+  }
+  if (res.length && resPrev.length) {
+    const avg = (l) => l.reduce((n, c) => n + sessionTotal(c), 0) / l.length;
+    lines.push(`  - Résistance avg ${formatRoutes(avg(res))} vs prev ${formatRoutes(avg(resPrev))}`);
+  }
 
   const swimBits = [`Swim: ${of(cur.swims.length, 'swim')}`];
   if (cur.swims.length) swimBits.push(` — ${cur.swimMin} min${cur.swimM ? ` · ${nf.format(cur.swimM)} m` : ''}`);

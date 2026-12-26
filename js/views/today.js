@@ -12,9 +12,10 @@ import { remainingPlanned, plannedTemplateId } from '../lib/plan.js';
 import { GUIDANCE } from '../data/phase1.js';
 import {
   loadSettings, getHabits, loadWeek, getActiveSessionId, loadActivity, getWeights,
-  getAllPlan, getTemplates,
+  getAllPlan, getTemplates, getActiveClimbId,
 } from '../repo.js';
 import { startOrResume, startTemplate } from './workout.js';
+import { startOrResumeResistance } from './resistance.js';
 import { backupReminderCard } from './export.js';
 import { openMonth, openWeightSheet } from './calendar.js';
 import { openClimbLog, openSwimLog } from './quicklog.js';
@@ -25,12 +26,12 @@ const refs = {};
 export async function renderToday() {
   const today = toISODate();
   const dates = weekDates();
-  const [settings, habits, weekData, activeId, activity, weights, plan, templates] = await Promise.all([
+  const [settings, habits, weekData, activeId, activity, weights, plan, templates, activeClimbId] = await Promise.all([
     loadSettings(), getHabits(today), loadWeek(dates), getActiveSessionId(), loadActivity(), getWeights(),
-    getAllPlan(), getTemplates(),
+    getAllPlan(), getTemplates(), getActiveClimbId(),
   ]);
   state = {
-    date: today, dates, settings, habits, activeId, plan,
+    date: today, dates, settings, habits, activeId, activeClimbId, plan,
     planToday: plan.find((d) => d.date === today) || null,
     templates: new Map(templates.map((x) => [x.id, x])),
     week: summarizeWeek(dates, weekData, settings, today, plan),
@@ -77,6 +78,14 @@ function planCard() {
     title = tpl.name;
     sub = `${tpl.exercises.length} exercises · ${tpl.exercises.reduce((n, e) => n + e.sets, 0)} sets`;
     main = h('button', { class: 'btn btn--lg btn--block btn--strength', type: 'button', onclick: () => startTemplate(tpl.id, state.activeId) }, icon, `${t('plan.start')} ${tpl.name}`);
+  } else if (state.activeClimbId) {
+    title = t('res.resume'); sub = null;
+    main = h('button', { class: 'btn btn--lg btn--block btn--resume', type: 'button', onclick: () => startOrResumeResistance() }, t('res.resume'));
+  } else if (left.some((i) => i.kind === 'climb' && i.mode === 'resistance')) {
+    const it = left.find((i) => i.kind === 'climb' && i.mode === 'resistance');
+    title = t('res.title');
+    sub = `${it.routes || 3} ${t('res.routes')} × 3 ${t('res.climbs')}`;
+    main = h('button', { class: 'btn btn--lg btn--block btn--climb', type: 'button', onclick: () => startOrResumeResistance({ routes: it.routes || 3 }) }, `${t('plan.start')} ${t('res.title')}`);
   } else if (left.some((i) => i.kind === 'climb')) {
     title = t('plan.climbToday'); sub = null;
     main = h('button', { class: 'btn btn--lg btn--block btn--climb', type: 'button', onclick: () => openClimbLog({ onSaved: renderToday }) }, t('plan.logIt'));

@@ -18,7 +18,7 @@ import { countPlanned } from './plan.js';
 export function consistency(data, weeklyTargets, todayISO, plan = []) {
   const planBy = new Map((plan || []).map((d) => [d.date, d]));
   const gym = (data.strength || []).filter((s) => s.endedAt).map((s) => s.date);
-  const climb = (data.climbs || []).map((s) => s.date);
+  const climb = (data.climbs || []).filter((c) => !c.draft).map((s) => s.date);   // drafts = session in progress
   const swim = (data.swims || []).map((s) => s.date);
   const all = [...gym, ...climb, ...swim].filter((d) => d <= todayISO).sort();
   if (!all.length) return { pct: null, since: null, done: 0, expected: 0 };
