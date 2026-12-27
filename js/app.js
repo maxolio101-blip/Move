@@ -74,6 +74,8 @@ function showInstallScreen() {
 
 boot().catch((err) => {
   console.error(err);
-  document.body.insertAdjacentHTML('beforeend',
-    `<p style="padding:24px;color:var(--danger)">Move could not start: ${String(err?.message || err).replace(/[<>&]/g, '')}</p>`);
+  const p = document.createElement('p');               // text only: an error message can never inject markup
+  p.className = 'boot-error';
+  p.textContent = `Move could not start: ${String(err?.message || err)}`;
+  document.body.append(p);
 });

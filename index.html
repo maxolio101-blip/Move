@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Move</title>
   <meta name="description" content="Personal training, habits and steps tracker.">
+  <!-- Only this site's own files may load or run; nothing can be sent elsewhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
 
   <!-- PWA / iOS -->
   <link rel="manifest" href="./manifest.webmanifest">
