@@ -84,16 +84,17 @@ function totalsCard(series) {
   const items = recent.map((x) => ({
     key: x.id, value: x.total, max: x.max, label: dm(x.date),
     sub: x.grades.every((g) => g === x.grades[0]) ? x.grades[0] : x.grades.length > 1 ? `${x.grades[0]}…` : x.grades[0],
-    detail: `${dm(x.date)} · ${formatRoutes(x.total)} / ${x.max} ${t('prog.routes')} · ${gradesLabel(x.grades)}${x.elbowPain != null ? ` · ${t('prog.elbow')} ${x.elbowPain}/10` : ''}`,
+    detail: `${dm(x.date)} · ${formatRoutes(x.total)} / ${x.max} ${t('prog.routes')} · ${gradesLabel(x.grades)}${x.elbowPain != null ? ` · ${t('prog.elbow')} ${x.elbowPain}/10` : ''}${x.elbowPainNext != null ? ` → ${x.elbowPainNext}/10 ${t('prog.nextDay')}` : ''}`,
   }));
   show(items[items.length - 1]);
   const table = h('details', { class: 'chart-table' },
     h('summary', {}, t('prog.table')),
     h('table', {},
-      h('thead', {}, h('tr', {}, h('th', {}, t('prog.date')), h('th', {}, t('prog.total')), h('th', {}, t('prog.grades')), h('th', {}, t('prog.elbow')))),
+      h('thead', {}, h('tr', {}, h('th', {}, t('prog.date')), h('th', {}, t('prog.total')), h('th', {}, t('prog.grades')), h('th', {}, t('prog.elbow')), h('th', {}, t('prog.nextDay')))),
       h('tbody', {}, [...series].reverse().map((x) => h('tr', {},
         h('td', { class: 'num' }, dm(x.date)), h('td', { class: 'num' }, `${formatRoutes(x.total)} / ${x.max}`),
-        h('td', { class: 'num' }, gradesLabel(x.grades)), h('td', { class: 'num' }, x.elbowPain != null ? `${x.elbowPain}/10` : '—'))))));
+        h('td', { class: 'num' }, gradesLabel(x.grades)), h('td', { class: 'num' }, x.elbowPain != null ? `${x.elbowPain}/10` : '—'),
+        h('td', { class: 'num' }, x.elbowPainNext != null ? `${x.elbowPainNext}/10` : '—'))))));
   return h('section', { class: 'card' },
     h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, t('prog.resTitle')), h('span', { class: 'card__meta' }, t('prog.perSession'))),
     readout,

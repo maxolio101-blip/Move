@@ -129,3 +129,4 @@ export async function setActiveClimbId(id) {
   const meta = (await getKV('meta')) || {};
   await setKV('meta', { ...meta, activeClimbId: id });
 }
+export const setPlanDayRaw = (day) => put('plan', day);

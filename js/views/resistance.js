@@ -6,11 +6,11 @@ import { t } from '../strings.js';
 import { openSheet, closeSheet, toast, setSheetDismissible } from '../ui/shell.js';
 import { createStack } from '../ui/stack.js';
 import { uid } from '../db.js';
-import { toISODate, formatDuration } from '../lib/date.js';
+import { toISODate, fromISODate, addDays, formatDay, formatDuration } from '../lib/date.js';
 import { GRADES } from '../lib/model.js';
 import {
   PCTS, REST_BETWEEN_ROUTES, ELBOW_STOP_ABOVE, newResistance, routeTotal, sessionTotal, sessionMax,
-  routeComplete, formatRoutes, bestSent, firstOpenRoute, lastGrades,
+  routeComplete, formatRoutes, bestSent, firstOpenRoute, lastGrades, pendingMorningPain,
 } from '../lib/climb.js';
 import { getAllClimbs, getClimb, saveClimb, getActiveClimbId, setActiveClimbId } from '../repo.js';
 import { unlockAudio, beep, keepAwake } from '../ui/sound.js';
@@ -20,11 +20,11 @@ let onChangeCb = () => {};
 export function setResistanceChangeHandler(fn) { onChangeCb = fn; }
 
 /** Start a new session (routes from the plan) or resume the one in progress. */
-export async function startOrResumeResistance({ routes = 3 } = {}) {
+export async function startOrResumeResistance({ routes = 3, physio = false } = {}) {
   const activeId = await getActiveClimbId();
   let session = activeId ? await getClimb(activeId) : null;
   if (!session || !session.draft) {
-    session = newResistance({ id: uid(), date: toISODate(), routes, now: Date.now(), lastGrades: lastGrades(await getAllClimbs()) });
+    session = { ...newResistance({ id: uid(), date: toISODate(), routes, now: Date.now(), lastGrades: lastGrades(await getAllClimbs()) }), physio };
     await saveClimb(session);
     await setActiveClimbId(session.id);
     onChangeCb();
@@ -170,14 +170,15 @@ function sessionView(stack, session) {
   const start = () => { stop(); tick(); ticker = setInterval(tick, 500); keepAwake(true); };
   const stop = () => { clearInterval(ticker); ticker = null; };
 
-  root.append(
+  root.append(...[
+    session.physio && h('p', { class: 'physio-badge', role: 'note' }, t('res.physio')),
     h('div', { class: 'res-total' }, h('span', { class: 'wk-timer__label' }, t('res.total')), totalEl),
     h('p', { class: 'plan-card__hint' }, t('res.warmup')),
     routesEl,
     painCard(),
     h('p', { class: 'plan-card__hint' }, t('res.cooldown')),
     h('button', { class: 'btn btn--danger btn--block', type: 'button', onclick: discard }, t('res.discard')),
-    restEl);
+    restEl].filter(Boolean));
 
   return {
     title: session.routes.length === 3 ? t('res.title') : `${t('res.title')} · ${session.routes.length} ${t('res.routes')}`,
@@ -192,4 +193,27 @@ function sessionView(stack, session) {
     },
     render: () => root,
   };
+}
+
+/** Today card: elbow pain the morning after a Résistance courte session. */
+export async function morningPainCard(onDone) {
+  const today = toISODate();
+  const s = pendingMorningPain(await getAllClimbs(), today);
+  if (!s) return null;
+  const warn = h('p', { class: 'res-warn', role: 'alert', hidden: true }, t('res.morningStop'));
+  const grid = h('div', { class: 'pain-grid', role: 'radiogroup', 'aria-label': t('res.morning') },
+    Array.from({ length: 11 }, (_, n) => h('button', {
+      type: 'button', role: 'radio', class: `pct${n > ELBOW_STOP_ABOVE ? ' pct--warn' : ''}`, 'aria-checked': 'false',
+      onclick: async (e) => {
+        grid.querySelectorAll('.pct').forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget)));
+        await saveClimb({ ...s, elbowPainNext: n });
+        warn.hidden = !(n > ELBOW_STOP_ABOVE);
+        toast(`${t('res.morningSaved')} · ${n}/10`);
+        if (n <= ELBOW_STOP_ABOVE) setTimeout(() => onDone?.(), 900);
+      },
+    }, String(n))));
+  return h('section', { class: 'card card--warn', 'aria-label': t('res.morning') },
+    h('strong', {}, t('res.morning')),
+    h('p', {}, `${t('res.after')} ${formatDay(fromISODate(s.date), false)}${s.elbowPain != null ? ` (${t('res.evening')} ${s.elbowPain}/10)` : ''}`),
+    grid, warn);
 }

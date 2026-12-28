@@ -141,6 +141,32 @@ export async function runMigrations() {
     applied.push('2026-12-26-resistance');
   }
 
+  // 0.11 (update of 28.12): no climbing on 28–29.12 (isometric curl instead), physio
+  // approval on résistance courte, new phase-2 start loads. User-edited days untouched.
+  if (!done.includes('2026-12-28-update') && done.concat(applied).includes('2026-12-21-phase2')) {
+    if (!(await getAll('exercises')).some((e) => e.id === 'curl-isometrique-90')) {
+      await put('exercises', { ...P2.EXERCISES.find((e) => e.id === 'curl-isometrique-90'), increment: null });
+    }
+    const tpls = await getAll('templates');
+    if (!tpls.some((x) => x.id === 'p2d-curl-iso')) await put('templates', structuredClone(P2.TEMPLATES.find((x) => x.id === 'p2d-curl-iso')));
+    const LOADS = { 'semi-incline-db-press': 25, 'hip-thrust-barre': 125, 'presse-a-cuisses': 143, 'extension-triceps-derriere-tete-corde': 25 };
+    for (const tp of tpls.filter((x) => /^p2-/.test(x.id))) {
+      let changed = false;
+      const exercises = tp.exercises.map((e) => (LOADS[e.exerciseId] && e.programLoad > 0 && e.programLoad !== LOADS[e.exerciseId]
+        ? (changed = true, { ...e, programLoad: LOADS[e.exerciseId] }) : e));
+      if (changed) await put('templates', { ...tp, exercises });
+    }
+    const wanted = Object.fromEntries(P2.planDays().map((d) => [d.date, d]));
+    for (const day of await getAll('plan')) {
+      const w = wanted[day.date];
+      if (!w || day.editedAt) continue;
+      const isClimb = (day.items || []).length === 1 && day.items[0].kind === 'climb';
+      if ((day.date === '2026-12-28' || day.date === '2026-12-29') && isClimb) await put('plan', { ...day, items: w.items, note: w.note });
+      else if (isClimb && day.items[0].mode === 'resistance' && !day.items[0].physio) await put('plan', { ...day, items: w.items, note: w.note });
+    }
+    applied.push('2026-12-28-update');
+  }
+
   if (applied.length) await setKV('meta', { ...((await getKV('meta')) || {}), migrations: [...done, ...applied] });
   return applied;
 }

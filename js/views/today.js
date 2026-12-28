@@ -12,10 +12,12 @@ import { remainingPlanned, plannedTemplateId } from '../lib/plan.js';
 import { GUIDANCE } from '../data/phase1.js';
 import {
   loadSettings, getHabits, loadWeek, getActiveSessionId, loadActivity, getWeights,
-  getAllPlan, getTemplates, getActiveClimbId,
+  getAllPlan, getTemplates, getActiveClimbId, getClimb,
 } from '../repo.js';
 import { startOrResume, startTemplate } from './workout.js';
 import { startOrResumeResistance } from './resistance.js';
+import { openDay } from './calendar.js';
+import { morningPainCard } from './resistance.js';
 import { backupReminderCard } from './export.js';
 import { openMonth, openWeightSheet } from './calendar.js';
 import { openClimbLog, openSwimLog } from './quicklog.js';
@@ -32,6 +34,7 @@ export async function renderToday() {
   ]);
   state = {
     date: today, dates, settings, habits, activeId, activeClimbId, plan,
+    activeClimbPhysio: activeClimbId ? !!(await getClimb(activeClimbId))?.physio : false,
     planToday: plan.find((d) => d.date === today) || null,
     templates: new Map(templates.map((x) => [x.id, x])),
     week: summarizeWeek(dates, weekData, settings, today, plan),
@@ -41,8 +44,9 @@ export async function renderToday() {
 
   document.getElementById('today-date').textContent = formatDay(new Date());
   const reminder = await backupReminderCard();
+  const morning = await morningPainCard(renderToday);
   document.getElementById('today-body').replaceChildren(...[
-    reminder, planCard(), scoresCard(), habitsCard(), weekCard(), actionsCard(),
+    reminder, morning, planCard(), scoresCard(), habitsCard(), weekCard(), actionsCard(),
   ].filter(Boolean));
 }
 
@@ -85,7 +89,7 @@ function planCard() {
     const it = left.find((i) => i.kind === 'climb' && i.mode === 'resistance');
     title = t('res.title');
     sub = `${it.routes || 3} ${t('res.routes')} × 3 ${t('res.climbs')}`;
-    main = h('button', { class: 'btn btn--lg btn--block btn--climb', type: 'button', onclick: () => startOrResumeResistance({ routes: it.routes || 3 }) }, `${t('plan.start')} ${t('res.title')}`);
+    main = h('button', { class: 'btn btn--lg btn--block btn--climb', type: 'button', onclick: () => startOrResumeResistance({ routes: it.routes || 3, physio: !!it.physio }) }, `${t('plan.start')} ${t('res.title')}`);
   } else if (left.some((i) => i.kind === 'climb')) {
     title = t('plan.climbToday'); sub = null;
     main = h('button', { class: 'btn btn--lg btn--block btn--climb', type: 'button', onclick: () => openClimbLog({ onSaved: renderToday }) }, t('plan.logIt'));
@@ -102,12 +106,17 @@ function planCard() {
 
   // Phase 2 days carry their own note; phase 1 days use the programme's 2-week guidance.
   const guidance = day?.note || (weekNo ? GUIDANCE[Math.min(3, Math.floor((weekNo - 1) / 2))] : null);
+  // Only when the card shows the climbing session itself (not a workout planned the same day).
+  const physio = (!state.activeId && !tpl && left.some((i) => i.physio)) || (state.activeClimbId && state.activeClimbPhysio);
+  const canEdit = day && left.length && !state.activeId && !state.activeClimbId;
   return h('section', { class: 'card plan-card' },
     head,
     h('p', { class: 'plan-card__title' }, title),
     sub && h('p', { class: 'plan-card__sub num' }, sub),
+    physio && h('p', { class: 'physio-badge', role: 'note' }, t('res.physio')),
     guidance && h('p', { class: 'plan-card__hint' }, guidance),
-    main);
+    main,
+    canEdit && h('button', { class: 'link-btn plan-card__edit', type: 'button', onclick: () => openDay(state.date, { onChange: renderToday }) }, t('plan.reschedule')));
 }
 
 // ---- Scores -------------------------------------------------------------

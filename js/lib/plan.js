@@ -70,3 +70,32 @@ export function retargetTemplate(planDays, fromId, toId, fromISO) {
   return planDays.filter((d) => d.date >= fromISO && !d.editedAt && (d.items || []).some((i) => i.kind === 'strength' && i.templateId === fromId))
     .map((d) => ({ ...d, items: d.items.map((i) => (i.kind === 'strength' && i.templateId === fromId ? { ...i, templateId: toId } : i)) }));
 }
+
+// ---- Reschedule / cancel ----------------------------------------------------
+
+/**
+ * Move a day's planned sessions to another date. Returns the two plan days to
+ * write. The target keeps what it had (the sessions are added) and takes the
+ * moved note; the source becomes a rest day saying where the session went.
+ */
+export function moveSessions(fromDay, toDay, toISO, now = Date.now()) {
+  const items = fromDay?.items || [];
+  if (!items.length || !toISO || toISO === fromDay.date) return [];
+  const target = toDay || { date: toISO, items: [] };
+  const [y, m, d] = toISO.split('-');
+  return [
+    { ...fromDay, items: [], note: `Séance déplacée au ${d}.${m}.${y}.`, movedTo: toISO, editedAt: now },
+    {
+      ...target, date: toISO,
+      items: [...(target.items || []), ...items.map((i) => ({ ...i, movedFrom: fromDay.date }))],
+      note: target.items?.length ? [target.note, fromDay.note].filter(Boolean).join(' ') : (fromDay.note || target.note || ''),
+      label: target.label || fromDay.label, editedAt: now,
+    },
+  ];
+}
+
+/** Cancel a day's planned sessions (kept in the note, so the reason stays visible). */
+export function cancelSessions(day, now = Date.now()) {
+  if (!day?.items?.length) return null;
+  return { ...day, items: [], cancelled: day.items, note: 'Séance annulée.', editedAt: now };
+}

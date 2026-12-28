@@ -370,7 +370,7 @@ assert.equal(p2.length, 70);
 assert.equal(p2[0].date, '2026-12-28'); assert.equal(p2.at(-1).date, '2027-03-07');
 assert.ok(!p2.some((d) => pd.some((x) => x.date === d.date)));                 // no overlap with phase 1
 const kinds = (from, n) => p2.slice(from, from + n).map((d) => d.items.map((i) => i.templateId || i.kind).join() || 'rest');
-assert.deepEqual(kinds(0, 7), ['climb', 'climb', 'rest', 'rest', 'rest', 'rest', 'rest']);
+assert.deepEqual(kinds(0, 7), ['p2d-curl-iso', 'p2d-curl-iso', 'rest', 'rest', 'rest', 'rest', 'rest']);   // update of 28.12
 assert.deepEqual(kinds(7, 7), ['p2r-corps-av', 'rest', 'p2r-corps', 'rest', 'p2r-corps-av', 'rest', 'rest']);
 assert.deepEqual(kinds(14, 7), ['p2-upper-a', 'p2-lower-a', 'climb', 'p2-lower-b', 'p2-upper-b', 'swim', 'rest']);
 assert.deepEqual(kinds(63, 7), ['p2-upper-a-s8', 'p2-lower-a-s8', 'climb', 'p2-lower-b-s8', 'p2-upper-b-s8', 'swim', 'rest']);
@@ -400,13 +400,13 @@ assert.equal(W.restAfter(ssS.exercises, 4, 90), 0);
 // programme start loads: S1 −10 % rounded to the step, S2 exact, then history
 const inc2 = (id) => ({ 'semi-incline-db-press': 2, 'developpe-couche-barre': 2.5, 'elevations-laterales-halteres': 2, 'extension-triceps-haltere-tete': 2 }[id] || 2.5);
 const p2s1 = W.buildSession({ id: 'p2s1', template: T2['p2-upper-a'], sessions: [prevS], now: 5, date: '2027-01-11', incrementOf: inc2, loadPlan: { loadFrom: '2027-01-11', loadFactor: 0.9 } });
-assert.deepEqual(p2s1.exercises.map((b) => b.sets[0].load), [20, 0, 50, 12, 0, 22, 0, 0]);
-assert.deepEqual(p2s1.exercises[0].programStart, { load: 20, factor: 0.9 });
+assert.deepEqual(p2s1.exercises.map((b) => b.sets[0].load), [22, 0, 50, 12, 0, 22, 0, 0]);   // 25 × 0.9 = 22.5 → 22 (step 2)
+assert.deepEqual(p2s1.exercises[0].programStart, { load: 22, factor: 0.9 });
 assert.equal(p2s1.exercises[0].sets[0].reps, 8);
 assert.equal(p2s1.exercises[1].programStart, null);                              // no programme load (PDC)
 p2s1.endedAt = 6; p2s1.exercises.forEach((b) => b.sets.forEach((x) => { x.completed = true; }));
 const p2s2 = W.buildSession({ id: 'p2s2', template: T2['p2-upper-a'], sessions: [prevS, p2s1], now: 7, date: '2027-01-18', incrementOf: inc2, loadPlan: { loadFrom: '2027-01-18', loadFactor: 1 } });
-assert.deepEqual(p2s2.exercises.map((b) => b.sets[0].load), [22, 0, 55, 12.5, 0, 25, 0, 0]);
+assert.deepEqual(p2s2.exercises.map((b) => b.sets[0].load), [25, 0, 55, 12.5, 0, 25, 0, 0]);
 p2s2.endedAt = 8; p2s2.exercises.forEach((b) => b.sets.forEach((x) => { x.completed = true; x.load += 0; }));
 p2s2.exercises[0].sets.forEach((x) => { x.load = 24; x.reps = 10; });
 const p2s3 = W.buildSession({ id: 'p2s3', template: T2['p2-upper-a'], sessions: [prevS, p2s1, p2s2], now: 9, date: '2027-01-25', incrementOf: inc2, loadPlan: { loadFrom: '2027-01-18', loadFactor: 1 } });
@@ -424,7 +424,7 @@ import * as CL from '../js/lib/climb.js';
 const p2b = P2.planDays();
 const climbDays = p2b.filter((d) => d.items.some((i) => i.kind === 'climb'));
 assert.deepEqual(climbDays.map((d) => `${d.date.slice(5)}:${d.items[0].mode}${d.items[0].routes ? d.items[0].routes : ''}`),
-  ['12-28:resistance3', '12-29:easy', '01-13:resistance3', '01-20:resistance3', '01-27:resistance3', '02-03:resistance3', '02-10:resistance3', '02-17:resistance3', '02-24:resistance3', '03-03:resistance2']);
+  ['01-13:resistance3', '01-20:resistance3', '01-27:resistance3', '02-03:resistance3', '02-10:resistance3', '02-17:resistance3', '02-24:resistance3', '03-03:resistance2']);
 assert.ok(!p2b.some((d) => d.date >= '2027-01-04' && d.date <= '2027-01-10' && d.items.some((i) => i.kind === 'climb')));
 assert.match(p2b.find((d) => d.date === '2027-03-03').note, /2 voies/);
 
@@ -453,3 +453,46 @@ assert.equal(summarizeWeek(weekDates(new Date(2027, 0, 13)), { climbs: [rs, rsDo
 const mdR = buildSummary({ climbs: [rsDone], plan: p2b }, { period: 'thisWeek', todayISO: '2027-01-14', settings: withDefaults(null), exMap: new Map(), habitLabels: {}, consistency: null });
 assert.ok(mdR.includes('  - Résistance courte 13 Jan: 5/9 routes (6a+, 6a+, 6b) · elbow 1/10'), mdR);
 console.log('0.10 tests passed');
+
+// ---- 0.11: update of 28.12 ---------------------------------------------------
+import { moveSessions, cancelSessions } from '../js/lib/plan.js';
+const p2c = P2.planDays();
+const T2c = Object.fromEntries(P2.TEMPLATES.map((x) => [x.id, x]));
+assert.deepEqual(T2c['p2d-curl-iso'].exercises, [{ exerciseId: 'curl-isometrique-90', sets: 3, reps: 45, repsMax: 45, restSec: 60, load: 8 }]);
+assert.ok(!p2c.some((d) => d.date >= '2026-12-28' && d.date <= '2027-01-12' && d.items.some((i) => i.kind === 'climb')));
+const resDays = p2c.filter((d) => d.items.some((i) => i.mode === 'resistance'));
+assert.equal(resDays.length, 8);
+assert.ok(resDays.every((d) => d.items[0].physio && d.note.startsWith('Seulement avec l’accord du physio.')));
+// start loads, S8 deload included
+const pl2 = (id, ex) => T2c[id].exercises.find((e) => e.exerciseId === ex).programLoad;
+for (const sfx of ['', '-s8']) {
+  assert.equal(pl2(`p2-upper-a${sfx}`, 'semi-incline-db-press'), 25);
+  assert.equal(pl2(`p2-lower-b${sfx}`, 'hip-thrust-barre'), 125);
+  assert.equal(pl2(`p2-lower-b${sfx}`, 'presse-a-cuisses'), 143);
+  assert.equal(pl2(`p2-upper-b${sfx}`, 'extension-triceps-derriere-tete-corde'), 25);
+}
+const lbS1 = W.buildSession({ id: 'l', template: T2c['p2-lower-b'], sessions: [], now: 1, date: '2027-01-14', incrementOf: (id) => ({ 'hip-thrust-barre': 2.5, 'presse-a-cuisses': 5 }[id] || 2), loadPlan: { loadFrom: '2027-01-11', loadFactor: 0.9 } });
+assert.deepEqual(lbS1.exercises.slice(0, 2).map((b) => b.sets[0].load), [112.5, 130]);   // 125×0.9=112.5 ; 143×0.9=128.7 → 130 (step 5)
+// next-morning pain
+const rsY = { id: 'y', kind: 'resistance', date: '2027-01-13', draft: false, elbowPain: 1, routes: [] };
+assert.equal(CL.pendingMorningPain([rsY], '2027-01-14').id, 'y');
+assert.equal(CL.pendingMorningPain([{ ...rsY, elbowPainNext: 2 }], '2027-01-14'), null);
+assert.equal(CL.pendingMorningPain([rsY], '2027-01-13'), null);            // same day: not yet
+assert.equal(CL.pendingMorningPain([rsY], '2027-01-16'), null);            // too old
+assert.equal(CL.pendingMorningPain([{ ...rsY, draft: true }], '2027-01-14'), null);
+// reschedule / cancel
+const wed = p2c.find((d) => d.date === '2027-01-20');
+const thu = p2c.find((d) => d.date === '2027-01-21');
+const [src, dst] = moveSessions(wed, thu, '2027-01-21', 5);
+assert.deepEqual(src.items, []); assert.equal(src.movedTo, '2027-01-21'); assert.equal(src.editedAt, 5);
+assert.deepEqual(dst.items.map((i) => i.templateId || i.mode), ['p2-lower-b', 'resistance']);
+assert.equal(dst.items[1].physio, true); assert.equal(dst.items[1].movedFrom, '2027-01-20');
+const [, toRest] = moveSessions(wed, p2c.find((d) => d.date === '2027-01-24'), '2027-01-24', 5);
+assert.equal(toRest.note, wed.note);                                       // empty target takes the moved note
+assert.deepEqual(moveSessions(wed, thu, '2027-01-20'), []);                // same day: nothing
+const cx = cancelSessions(wed, 7);
+assert.deepEqual(cx.items, []); assert.equal(cx.cancelled[0].mode, 'resistance'); assert.equal(cx.editedAt, 7);
+assert.equal(cancelSessions({ date: 'x', items: [] }), null);
+const mdN = buildSummary({ climbs: [{ ...rsDone, elbowPainNext: 2 }], plan: p2c }, { period: 'thisWeek', todayISO: '2027-01-14', settings: withDefaults(null), exMap: new Map(), habitLabels: {}, consistency: null });
+assert.ok(mdN.includes('elbow 1/10, next morning 2/10'), mdN);
+console.log('0.11 tests passed');

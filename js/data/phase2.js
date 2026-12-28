@@ -32,6 +32,8 @@ export const EXERCISES = [
   { id: 'hyperextension-45', name: 'Hyperextension 45°', equipment: 'bodyweight' },
   { id: 'extension-mollets-presse', name: 'Extension mollets à la presse (jambes tendues, pause 2 s)', equipment: 'machine' },
   { id: 'ecarte-poulie-vis-a-vis', name: 'Écarté poulie vis-à-vis', equipment: 'cable' },
+  // 28–29.12.2026 (update of 28 Dec)
+  { id: 'curl-isometrique-90', name: 'Curl isométrique coude 90° (s)', equipment: 'dumbbell' },
 ];
 
 const ex = (exerciseId, sets, reps, repsMax, restSec, extra = {}) => ({ exerciseId, sets, reps, repsMax, restSec, load: 0, ...extra });
@@ -56,7 +58,7 @@ const AVANT_BRAS = [
 // ---- Phase 2 ----------------------------------------------------------------
 
 const UPPER_A = [
-  ex('semi-incline-db-press', 3, 8, 10, MAIN, pl(22)),
+  ex('semi-incline-db-press', 3, 8, 10, MAIN, pl(25)),
   ex('tractions-prise-neutre', 3, 6, 10, MAIN),
   ex('developpe-couche-barre', 3, 6, 10, MAIN, pl(55)),
   ex('elevations-laterales-halteres', 3, 12, 15, SS, { programLoad: 12.5, group: 'A' }),
@@ -74,8 +76,8 @@ const LOWER_A = [
   ex('crunch-poulie-haute', 2, 12, 15, ISO),
 ];
 const LOWER_B = [
-  ex('hip-thrust-barre', 3, 8, 12, MAIN, pl(120)),
-  ex('presse-a-cuisses', 3, 10, 12, MAIN, pl(131)),
+  ex('hip-thrust-barre', 3, 8, 12, MAIN, pl(125)),
+  ex('presse-a-cuisses', 3, 10, 12, MAIN, pl(143)),
   ex('fente-bulgare-halteres', 2, 8, 10, ISO, pl(40)),
   ex('hyperextension-45', 2, 10, 15, ISO),
   ex('extension-mollets-presse', 2, 12, 15, SS, { group: 'A' }),
@@ -87,7 +89,7 @@ const UPPER_B = [
   ex('ecarte-poulie-vis-a-vis', 2, 12, 15, ISO),
   ex('elevations-laterales-poulie', 3, 12, 15, SS, { programLoad: 7.9, group: 'A' }),
   ex('pec-deck-inverse', 2, 12, 15, ISO, { programLoad: 70, group: 'A' }),
-  ex('extension-triceps-derriere-tete-corde', 2, 10, 15, SS, { programLoad: 20, group: 'B' }),
+  ex('extension-triceps-derriere-tete-corde', 2, 10, 15, SS, { programLoad: 25, group: 'B' }),
   ex('rotation-externe-poulie', 1, 15, 15, SS, { group: 'B' }),
   ex('curl-inverse-poignets', 1, 15, 15, ISO, { group: 'B' }),
   // Curl marteau : absent au palier P1 (à partir du palier P2).
@@ -103,6 +105,7 @@ export const TEMPLATES = [
   { id: 'p2-upper-b', name: 'Upper B', order: 4, exercises: UPPER_B },
   { id: 'p2r-corps-av', name: 'Corps + avant-bras', order: 5, exercises: [...CORPS, ...AVANT_BRAS] },
   { id: 'p2r-corps', name: 'Corps', order: 6, exercises: CORPS },
+  { id: 'p2d-curl-iso', name: 'Curl isométrique', order: 11, exercises: [ex('curl-isometrique-90', 3, 45, 45, 60, { load: 8 })] },
   { id: 'p2-upper-a-s8', name: 'Upper A · décharge', order: 7, exercises: deload(UPPER_A) },
   { id: 'p2-lower-a-s8', name: 'Lower A · décharge', order: 8, exercises: deload(LOWER_A) },
   { id: 'p2-lower-b-s8', name: 'Lower B · décharge', order: 9, exercises: deload(LOWER_B) },
@@ -118,7 +121,9 @@ const HAMMER_P1 = 'Curl marteau : palier P1 — lundi seulement, 2 × 12 très l
 export const RES_NOTE = 'Résistance courte : échauffement 15–20 min (mobilité, 4–5 voies 5a–6a) · 3 voies différentes au niveau max enchaîné (actuellement 6a+, voire 6b) : chaque voie = 3 montées de suite sans pause, serrer les poings à chaque descente, 10 min de repos entre deux voies · retour au calme 10 min. Coude : arrêter au-delà de 2/10.';
 export const RES_NOTE_2 = RES_NOTE.replace('3 voies différentes', '2 voies différentes (décharge)');
 export const EASY_NOTE = 'Escalade facile, sans résistance.';
-export const RES = (routes = 3) => ({ kind: 'climb', mode: 'resistance', routes });
+export const RES = (routes = 3) => ({ kind: 'climb', mode: 'resistance', routes, physio: true });
+export const PHYSIO = 'Seulement avec l’accord du physio.';
+export const ISO_NOTE = 'Pas d’escalade. Curl isométrique, coude à 90°, 8 kg, 3 × 45 s, 1 min de repos — une fois par jour (secondes dans le champ reps).';
 const CLIMB_P2_OLD = 'Échauffement 15–20 min (mobilité, 4–5 voies 5a–6a) · Volume 30 min (3–4 voies 6b–6c) · Projet 30–40 min (6c+/7a par sections, 3–5 min de repos) · Retour au calme 10 min. Pas de poutre, d’arquées en force, de jetés ni de dévers raides.';
 const WEEK_NOTE = {
   1: 'S1 : charges −10 %, RIR 3.',
@@ -142,8 +147,8 @@ export function planDays() {
   // Décharge 28.12–03.01
   const lD = 'Décharge';
   const restD = 'Repos. Yoga léger optionnel (pas d’appui en hyperextension du coude).';
-  day(at(2026, 12, 28), [RES(3)], lD, RES_NOTE);
-  day(at(2026, 12, 29), [{ kind: 'climb', mode: 'easy' }], lD, EASY_NOTE);
+  day(at(2026, 12, 28), [S('p2d-curl-iso')], lD, ISO_NOTE);
+  day(at(2026, 12, 29), [S('p2d-curl-iso')], lD, ISO_NOTE);
   for (let i = 30; i <= 31; i++) day(at(2026, 12, i), [], lD, restD);
   for (let i = 1; i <= 3; i++) day(at(2027, 1, i), [], lD, restD);
 
@@ -169,7 +174,7 @@ export function planDays() {
     const base = w === 8 ? `${WEEK_NOTE[8]} ${ELBOW_P2}` : `${WEEK_NOTE[w]} ${RULES_P2} ${ELBOW_P2}`;   // S8: no progression rules
     day(d(0), [S(`p2-upper-a${s8}`)], label, `${base} ${HAMMER_P1}`, load);
     day(d(1), [S(`p2-lower-a${s8}`)], label, base, load);
-    day(d(2), [RES(w === 8 ? 2 : 3)], label, w === 8 ? RES_NOTE_2 : RES_NOTE, load);
+    day(d(2), [RES(w === 8 ? 2 : 3)], label, `${PHYSIO} ${w === 8 ? RES_NOTE_2 : RES_NOTE}`, load);
     day(d(3), [S(`p2-lower-b${s8}`)], label, base, load);
     day(d(4), [S(`p2-upper-b${s8}`)], label, base, load);
     day(d(5), [SWIM], label, 'Natation 30 min facile.', load);

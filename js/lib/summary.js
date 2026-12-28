@@ -118,7 +118,7 @@ export function buildSummary(data, { period, todayISO, settings, exMap, habitLab
   const resPrev = prev.climbs.filter(isResistance);
   for (const c of res) {
     const g = c.routes.map((r) => r.grade);
-    lines.push(`  - Résistance courte ${fromISODate(c.date).getDate()} ${MONTHS[fromISODate(c.date).getMonth()]}: ${formatRoutes(sessionTotal(c))}/${sessionMax(c)} routes (${g.join(', ')})${c.elbowPain != null ? ` · elbow ${c.elbowPain}/10` : ''}`);
+    lines.push(`  - Résistance courte ${fromISODate(c.date).getDate()} ${MONTHS[fromISODate(c.date).getMonth()]}: ${formatRoutes(sessionTotal(c))}/${sessionMax(c)} routes (${g.join(', ')})${c.elbowPain != null ? ` · elbow ${c.elbowPain}/10` : ''}${c.elbowPainNext != null ? `, next morning ${c.elbowPainNext}/10` : ''}`);
   }
   if (res.length && resPrev.length) {
     const avg = (l) => l.reduce((n, c) => n + sessionTotal(c), 0) / l.length;

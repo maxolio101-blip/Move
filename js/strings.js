@@ -106,6 +106,12 @@ const en = {
     saved: 'Climbing session saved',
     discard: 'Discard session',
     discardConfirm: 'Discard this climbing session? Its climbs will be deleted.',
+    physio: 'Seulement avec l’accord du physio',
+    morning: 'Elbow pain this morning (0–10)',
+    after: 'After Résistance courte on',
+    evening: 'end of session:',
+    morningSaved: 'Morning elbow pain saved',
+    morningStop: 'Above 2/10: no Résistance courte until your physio agrees.',
   },
 
   prog: {
@@ -118,6 +124,7 @@ const en = {
     elbow: 'elbow',
     table: 'Show as table',
     date: 'Date', total: 'Total', grades: 'Grades',
+    nextDay: 'next morning',
   },
 
   plan: {
@@ -138,6 +145,14 @@ const en = {
     swimOption: 'Swim',
     saved: 'Plan updated',
     planned: 'planned',
+    reschedule: 'Reschedule or cancel',
+    moveTo: 'Move to another day',
+    move: 'Move',
+    pickDate: 'Pick another date first.',
+    moved: 'Session moved to',
+    cancel: 'Cancel this session',
+    cancelConfirm: 'Cancel this planned session? The day becomes a rest day.',
+    cancelled: 'Session cancelled',
   },
 
   habits: {

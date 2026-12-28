@@ -8,8 +8,8 @@ import { habitChips } from '../ui/habits.js';
 import { toISODate, fromISODate, formatDay, startOfWeek, addDays, formatDuration } from '../lib/date.js';
 import { HABITS } from '../lib/model.js';
 import { parseLoad, formatLoad } from '../lib/workout.js';
-import { loadRange, getHabits, getWeights, getWeight, saveWeight, deleteWeight, sessionsOn, getPlanRange, getPlanDay, setPlanDay, getTemplates } from '../repo.js';
-import { remainingPlanned } from '../lib/plan.js';
+import { loadRange, getHabits, getWeights, getWeight, saveWeight, deleteWeight, sessionsOn, getPlanRange, getPlanDay, setPlanDay, setPlanDayRaw, getTemplates } from '../repo.js';
+import { remainingPlanned, moveSessions, cancelSessions } from '../lib/plan.js';
 import { isResistance, sessionTotal, sessionMax, formatRoutes } from '../lib/climb.js';
 
 // ---- Month --------------------------------------------------------------
@@ -104,20 +104,51 @@ function dayView(stack, date, onChanged) {
     const [habits, weight, sessions, planDay, templates] = await Promise.all([getHabits(date), getWeight(date), sessionsOn(date), getPlanDay(date), getTemplates()]);
     const future = date > toISODate();
     const cur = planDay?.items?.[0];
-    const curVal = !cur ? 'rest' : cur.kind === 'strength' ? `tpl:${cur.templateId}` : cur.kind;
+    const curVal = !cur ? 'rest' : cur.kind === 'strength' ? `tpl:${cur.templateId}`
+      : cur.kind === 'climb' && cur.mode === 'resistance' ? `res:${cur.routes || 3}` : cur.kind;
     const planSel = h('select', { class: 'input select', id: 'day-plan', 'aria-label': t('plan.dayPlan') },
       h('option', { value: 'rest', selected: curVal === 'rest' || null }, t('plan.restOption')),
       templates.map((tp) => h('option', { value: `tpl:${tp.id}`, selected: curVal === `tpl:${tp.id}` || null }, tp.name)),
       h('option', { value: 'climb', selected: curVal === 'climb' || null }, t('plan.climbOption')),
+      [3, 2].map((n) => h('option', { value: `res:${n}`, selected: curVal === `res:${n}` || null }, `${t('res.title')} · ${n} ${t('res.routes')}`)),
       h('option', { value: 'swim', selected: curVal === 'swim' || null }, t('plan.swimOption')));
     planSel.addEventListener('change', async () => {
       const v = planSel.value;
-      const items = v === 'rest' ? [] : v.startsWith('tpl:') ? [{ kind: 'strength', templateId: v.slice(4) }] : [{ kind: v }];
+      const items = v === 'rest' ? [] : v.startsWith('tpl:') ? [{ kind: 'strength', templateId: v.slice(4) }]
+        : v.startsWith('res:') ? [{ kind: 'climb', mode: 'resistance', routes: Number(v.slice(4)), physio: true }] : [{ kind: v }];
       await setPlanDay(date, items);
       toast(t('plan.saved'));
       onChanged?.();
     });
-    const planField = h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'day-plan' }, t('plan.dayPlan')), planSel);
+    // Reschedule / cancel (today or later, when something is planned)
+    const today = toISODate();
+    let moveBox = null;
+    if (planDay?.items?.length && date >= today) {
+      const to = h('input', { class: 'input num', type: 'date', id: 'day-move', min: today, value: date, 'aria-label': t('plan.moveTo') });
+      moveBox = h('div', { class: 'field' },
+        h('label', { class: 'field__label', for: 'day-move' }, t('plan.moveTo')),
+        h('div', { class: 'inline-form' }, to, h('button', {
+          class: 'btn btn--secondary', type: 'button',
+          onclick: async () => {
+            if (!to.value || to.value === date) { toast(t('plan.pickDate')); return; }
+            const days = moveSessions(planDay, await getPlanDay(to.value), to.value);
+            for (const d of days) await setPlanDayRaw(d);
+            toast(`${t('plan.moved')} ${to.value.split('-').reverse().join('.')}`);
+            onChanged?.(); stack.pop();
+          },
+        }, t('plan.move'))),
+        h('button', {
+          class: 'btn btn--danger btn--block', type: 'button',
+          onclick: async () => {
+            if (!confirm(t('plan.cancelConfirm'))) return;
+            await setPlanDayRaw(cancelSessions(planDay));
+            toast(t('plan.cancelled'));
+            onChanged?.(); paint();
+          },
+        }, t('plan.cancel')));
+    }
+    const planField = h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'day-plan' }, t('plan.dayPlan')), planSel,
+      planDay?.note ? h('p', { class: 'hint' }, planDay.note) : null, moveBox);
     if (future) { root.replaceChildren(planField, h('p', { class: 'hint' }, t('day.future'))); return; }
     const kgIn = h('input', {
       class: 'input num', id: 'day-kg', inputmode: 'decimal', autocomplete: 'off', enterkeyhint: 'done',
@@ -196,4 +227,13 @@ export async function openWeightSheet({ onSaved } = {}) {
   });
   openSheet(stack.el, { label: t('weight.title') });
   setTimeout(() => kgIn.focus(), 450);
+}
+
+/** Open the editor of one day directly (Today → reschedule or cancel). */
+export function openDay(date, { onChange } = {}) {
+  const stack = createStack({ onEmpty: closeSheet });
+  const view = dayView(stack, date, () => onChange?.());
+  view.leading = { label: t('common.close'), onClick: closeSheet };
+  stack.push(view);
+  openSheet(stack.el, { label: formatDay(fromISODate(date)), onClose: () => onChange?.() });
 }

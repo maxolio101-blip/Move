@@ -5,7 +5,9 @@
 //   id, date, kind: 'resistance', draft: true|false,
 //   startedAt, endedAt, restEndsAt, restTotal,
 //   routes: [{ grade: '6a+', climbs: [100, 50, 20] }],   // % of the route, step 10; null = not done yet
-//   elbowPain: 0–10 | null,
+//   elbowPain: 0–10 | null,           // end of session
+//   elbowPainNext: 0–10 | null,       // next morning
+//   physio: true when the plan asked for the physio's approval
 //   grade: best grade with a 100 % climb (for the "best grade sent" summaries)
 // }
 import { GRADES } from './model.js';
@@ -58,7 +60,7 @@ export function lastGrades(climbs) {
 export function resistanceSeries(climbs) {
   return doneClimbs(climbs).filter(isResistance)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.startedAt - b.startedAt))
-    .map((s) => ({ id: s.id, date: s.date, total: sessionTotal(s), max: sessionMax(s), grades: s.routes.map((r) => r.grade), elbowPain: s.elbowPain }));
+    .map((s) => ({ id: s.id, date: s.date, total: sessionTotal(s), max: sessionMax(s), grades: s.routes.map((r) => r.grade), elbowPain: s.elbowPain, elbowPainNext: s.elbowPainNext ?? null }));
 }
 
 /** Every route climbed at `grade`, oldest first: { date, total (0–3), climbs }. */
@@ -72,4 +74,16 @@ export function routesAtGrade(climbs, grade) {
 export function gradesUsed(climbs) {
   const set = new Set(doneClimbs(climbs).filter(isResistance).flatMap((s) => s.routes.map((r) => r.grade)).filter(Boolean));
   return GRADES.filter((g) => set.has(g));
+}
+
+/**
+ * The finished resistance session awaiting its next-morning elbow score:
+ * done yesterday (or the day before, if a day was skipped), not scored yet.
+ */
+export function pendingMorningPain(climbs, todayISO) {
+  const [y, m, d] = todayISO.split('-').map(Number);
+  const back = (n) => { const x = new Date(y, m - 1, d - n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const window = [back(1), back(2)];
+  return doneClimbs(climbs).filter((c) => isResistance(c) && c.elbowPainNext == null && window.includes(c.date))
+    .sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
 }
