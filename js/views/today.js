@@ -8,7 +8,7 @@ import { summarizeWeek } from '../lib/week.js';
 import { consistency, currentWeight, goalProgress } from '../lib/scores.js';
 import { HABITS } from '../lib/model.js';
 import { formatLoad } from '../lib/workout.js';
-import { remainingPlanned, plannedTemplateId } from '../lib/plan.js';
+import { remainingPlanned, plannedTemplateId, plannedRehabId } from '../lib/plan.js';
 import { GUIDANCE } from '../data/phase1.js';
 import {
   loadSettings, getHabits, loadWeek, getActiveSessionId, loadActivity, getWeights,
@@ -57,7 +57,7 @@ export function refreshTodayIfStale() {
 
 // ---- Plan of the day ----------------------------------------------------
 
-const KIND_ACCENT = { strength: 'strength', climb: 'climb', swim: 'swim' };
+const KIND_ACCENT = { strength: 'strength', climb: 'climb', swim: 'swim', rehab: 'rehab' };
 const DUMBBELL = '<path d="M6.5 8v8M17.5 8v8M3.5 10v4M20.5 10v4M6.5 12h11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>';
 
 function planCard() {
@@ -96,6 +96,11 @@ function planCard() {
   } else if (left.some((i) => i.kind === 'swim')) {
     title = t('plan.swimToday'); sub = null;
     main = h('button', { class: 'btn btn--lg btn--block btn--swim', type: 'button', onclick: () => openSwimLog({ onSaved: renderToday }) }, t('plan.logIt'));
+  } else if (plannedRehabId({ items: left }) && state.templates.get(plannedRehabId({ items: left }))) {
+    const rt = state.templates.get(plannedRehabId({ items: left }));
+    title = rt.name;
+    sub = `${t('plan.optional')} · ${rt.exercises.length} exercises · ${rt.exercises.reduce((n, e) => n + e.sets, 0)} sets`;
+    main = h('button', { class: 'btn btn--lg btn--block btn--habits', type: 'button', onclick: () => startTemplate(rt.id, state.activeId) }, icon, `${t('plan.start')} ${rt.name}`);
   } else if (day && day.items.length) {
     title = t('plan.done'); sub = null; main = null;
   } else {
@@ -202,8 +207,8 @@ function fillWeek() {
   const { days, done, targets } = state.week;
   const labels = t('week.days');
   const strip = h('ol', { class: 'week', 'aria-hidden': 'true' }, days.map((d, i) => {
-    const dots = [...Array(d.gym).fill('strength'), ...Array(d.climb).fill('climb'), ...Array(d.swim).fill('swim')];
-    const todo = remainingPlanned(d.planned, d).map((it) => `${KIND_ACCENT[it.kind]} dot--plan${d.date < state.date ? ' dot--missed' : ''}`);
+    const dots = [...Array(d.gym).fill('strength'), ...Array(d.climb).fill('climb'), ...Array(d.swim).fill('swim'), ...Array(d.rehab || 0).fill('rehab')];
+    const todo = remainingPlanned(d.planned, d).map((it) => `${KIND_ACCENT[it.kind]} dot--plan${it.optional ? ' dot--optional' : d.date < state.date ? ' dot--missed' : ''}`);
     return h('li', { class: `day${d.isToday ? ' day--today' : ''}${d.isFuture ? ' day--future' : ''}` },
       h('span', { class: 'day__label' }, labels[i]),
       h('span', { class: 'day__num num' }, String(Number(d.date.slice(8)))),

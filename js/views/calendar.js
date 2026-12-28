@@ -35,7 +35,8 @@ function monthView(stack) {
     const planBy = new Map(plan.map((p) => [p.date, p]));
     const today = toISODate();
 
-    const count = (list, d, finishedOnly) => (list || []).filter((s) => s.date === d && (!finishedOnly || s.endedAt)).length;
+    const count = (list, d, finishedOnly) => (list || []).filter((s) => s.date === d && (!finishedOnly || (s.endedAt && !s.noCount))).length;
+    const rehabOn = (d) => (data.strength || []).filter((s) => s.date === d && s.endedAt && s.noCount);
     const habitsBy = new Map(data.habits.map((r) => [r.date, r]));
     const weightBy = new Set(weights.map((w) => w.date));
 
@@ -46,14 +47,15 @@ function monthView(stack) {
       const future = iso > today;
       const hr = habitsBy.get(iso);
       const done = hr ? HABITS.filter((k) => hr[k]).length : 0;
-      const doneC = { gym: count(data.strength, iso, true), climb: count(data.climbs, iso), swim: count(data.swims, iso) };
+      const doneC = { gym: count(data.strength, iso, true), climb: count(data.climbs, iso), swim: count(data.swims, iso), templates: rehabOn(iso).map((s) => s.templateId) };
       const dots = [
         ...Array(doneC.gym).fill('strength'),
         ...Array(doneC.climb).fill('climb'),
         ...Array(doneC.swim).fill('swim'),
+        ...Array(doneC.templates.length).fill('rehab'),
       ];
       const todo = remainingPlanned(planBy.get(iso)?.items, doneC)
-        .map((it) => `${it.kind} dot--plan${iso < today ? ' dot--missed' : ''}`);
+        .map((it) => `${it.kind} dot--plan${it.optional ? ' dot--optional' : iso < today ? ' dot--missed' : ''}`);
       const label = [
         formatDay(d), dots.length ? `${dots.length} session${dots.length > 1 ? 's' : ''}` : null,
         todo.length ? `${todo.length} ${t('plan.planned')}` : null,

@@ -8,15 +8,25 @@ export function countPlanned(days, filter = () => true) {
   const c = { gym: 0, climbing: 0, swim: 0 };
   for (const d of days || []) {
     if (!filter(d.date)) continue;
-    for (const it of d.items || []) c[KIND_TO_ACTIVITY[it.kind]]++;
+    for (const it of d.items || []) if (KIND_TO_ACTIVITY[it.kind]) c[KIND_TO_ACTIVITY[it.kind]]++;   // 'rehab' items are optional: never a target
   }
   return c;
 }
 
-/** Remaining planned items for a day once what was done is matched off. */
+/**
+ * Remaining planned items for a day once what was done is matched off.
+ * done: { gym, climb, swim, templates: [templateIds of finished sessions] }.
+ * Optional 'rehab' items are matched by template, the others by count.
+ */
 export function remainingPlanned(items, done) {
+  const doneTpl = [...(done.templates || [])];
   const left = { gym: done.gym || 0, climbing: done.climb || 0, swim: done.swim || 0 };
   return (items || []).filter((it) => {
+    if (it.kind === 'rehab') {
+      const i = doneTpl.indexOf(it.templateId);
+      if (i >= 0) { doneTpl.splice(i, 1); return false; }
+      return true;
+    }
     const a = KIND_TO_ACTIVITY[it.kind];
     if (left[a] > 0) { left[a]--; return false; }
     return true;
@@ -99,3 +109,6 @@ export function cancelSessions(day, now = Date.now()) {
   if (!day?.items?.length) return null;
   return { ...day, items: [], cancelled: day.items, note: 'Séance annulée.', editedAt: now };
 }
+
+/** First optional tendon/rehab template of a day, if any. */
+export const plannedRehabId = (day) => (day?.items || []).find((i) => i.kind === 'rehab')?.templateId || null;

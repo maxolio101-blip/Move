@@ -146,6 +146,7 @@ const en = {
     saved: 'Plan updated',
     planned: 'planned',
     reschedule: 'Reschedule or cancel',
+    optional: 'Optional',
     moveTo: 'Move to another day',
     move: 'Move',
     pickDate: 'Pick another date first.',

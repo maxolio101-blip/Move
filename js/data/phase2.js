@@ -34,6 +34,10 @@ export const EXERCISES = [
   { id: 'ecarte-poulie-vis-a-vis', name: 'Écarté poulie vis-à-vis', equipment: 'cable' },
   // 28–29.12.2026 (update of 28 Dec)
   { id: 'curl-isometrique-90', name: 'Curl isométrique coude 90° (s)', equipment: 'dumbbell' },
+  // Tendon (biceps side) progression 28.12 → 10.01 — optional, physio approval
+  { id: 'supination-iso-elastique', name: 'Supination isométrique élastique, mi-course (s)', equipment: 'bodyweight' },
+  { id: 'supination-lente-elastique', name: 'Supination lente élastique (3 s / 3 s)', equipment: 'bodyweight' },
+  { id: 'curl-lent-elastique', name: 'Curl lent élastique, paume vers le haut (3 s / 3 s)', equipment: 'bodyweight' },
 ];
 
 const ex = (exerciseId, sets, reps, repsMax, restSec, extra = {}) => ({ exerciseId, sets, reps, repsMax, restSec, load: 0, ...extra });
@@ -106,6 +110,13 @@ export const TEMPLATES = [
   { id: 'p2r-corps-av', name: 'Corps + avant-bras', order: 5, exercises: [...CORPS, ...AVANT_BRAS] },
   { id: 'p2r-corps', name: 'Corps', order: 6, exercises: CORPS },
   { id: 'p2d-curl-iso', name: 'Curl isométrique', order: 11, exercises: [ex('curl-isometrique-90', 3, 45, 45, 60, { load: 8 })] },
+  // Optional tendon work: not counted as gym sessions (noCount), never a target.
+  { id: 'p2d-tendon-sup', name: 'Tendon · supination iso', order: 12, noCount: true,
+    exercises: [ex('supination-iso-elastique', 3, 30, 45, 60)] },
+  { id: 'p2d-tendon-iso', name: 'Tendon · isométrie', order: 13, noCount: true,
+    exercises: [ex('curl-isometrique-90', 3, 45, 45, 60, { load: 8 }), ex('supination-iso-elastique', 3, 30, 45, 60)] },
+  { id: 'p2d-tendon-lent', name: 'Tendon · lent contrôlé', order: 14, noCount: true,
+    exercises: [ex('supination-lente-elastique', 3, 12, 12, 60), ex('curl-lent-elastique', 3, 10, 12, 60)] },
   { id: 'p2-upper-a-s8', name: 'Upper A · décharge', order: 7, exercises: deload(UPPER_A) },
   { id: 'p2-lower-a-s8', name: 'Lower A · décharge', order: 8, exercises: deload(LOWER_A) },
   { id: 'p2-lower-b-s8', name: 'Lower B · décharge', order: 9, exercises: deload(LOWER_B) },
@@ -180,5 +191,23 @@ export function planDays() {
     day(d(5), [SWIM], label, 'Natation 30 min facile.', load);
     day(d(6), [], label, 'Repos · pesée · tour de taille.', load);
   }
-  return out;
+  return out.map((d) => withTendon(d) || d);
+}
+
+// ---- Tendon progression (optional), 28.12.2026 → 10.01.2027 --------------------
+
+export const TENDON_NOTE = 'Tendon (optionnel) — seulement avec l’accord du physio. Douleur ≤ 3/10 pendant l’effort, pas pire le lendemain matin.';
+const RH = (templateId) => ({ kind: 'rehab', templateId, physio: true, optional: true });
+/** date → rehab item to add to that plan day. */
+export const TENDON_DAYS = {
+  '2026-12-28': RH('p2d-tendon-sup'), '2026-12-29': RH('p2d-tendon-sup'),    // + the prescribed isometric curl
+  '2026-12-30': RH('p2d-tendon-iso'), '2026-12-31': RH('p2d-tendon-iso'),
+  '2027-01-01': RH('p2d-tendon-iso'), '2027-01-02': RH('p2d-tendon-iso'), '2027-01-03': RH('p2d-tendon-iso'),
+  '2027-01-05': RH('p2d-tendon-lent'), '2027-01-07': RH('p2d-tendon-lent'), '2027-01-09': RH('p2d-tendon-lent'),
+};
+/** Add the optional tendon item to a plan day (no-op if it's already there). */
+export function withTendon(day) {
+  const it = TENDON_DAYS[day.date];
+  if (!it || (day.items || []).some((i) => i.kind === 'rehab')) return null;
+  return { ...day, items: [...(day.items || []), { ...it }], note: [day.note, TENDON_NOTE].filter(Boolean).join(' ') };
 }

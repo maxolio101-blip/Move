@@ -369,7 +369,7 @@ const p2 = P2.planDays();
 assert.equal(p2.length, 70);
 assert.equal(p2[0].date, '2026-12-28'); assert.equal(p2.at(-1).date, '2027-03-07');
 assert.ok(!p2.some((d) => pd.some((x) => x.date === d.date)));                 // no overlap with phase 1
-const kinds = (from, n) => p2.slice(from, from + n).map((d) => d.items.map((i) => i.templateId || i.kind).join() || 'rest');
+const kinds = (from, n) => p2.slice(from, from + n).map((d) => d.items.filter((i) => i.kind !== 'rehab').map((i) => i.templateId || i.kind).join() || 'rest');   // optional tendon work ignored
 assert.deepEqual(kinds(0, 7), ['p2d-curl-iso', 'p2d-curl-iso', 'rest', 'rest', 'rest', 'rest', 'rest']);   // update of 28.12
 assert.deepEqual(kinds(7, 7), ['p2r-corps-av', 'rest', 'p2r-corps', 'rest', 'p2r-corps-av', 'rest', 'rest']);
 assert.deepEqual(kinds(14, 7), ['p2-upper-a', 'p2-lower-a', 'climb', 'p2-lower-b', 'p2-upper-b', 'swim', 'rest']);
@@ -496,3 +496,24 @@ assert.equal(cancelSessions({ date: 'x', items: [] }), null);
 const mdN = buildSummary({ climbs: [{ ...rsDone, elbowPainNext: 2 }], plan: p2c }, { period: 'thisWeek', todayISO: '2027-01-14', settings: withDefaults(null), exMap: new Map(), habitLabels: {}, consistency: null });
 assert.ok(mdN.includes('elbow 1/10, next morning 2/10'), mdN);
 console.log('0.11 tests passed');
+
+// ---- 0.12: optional tendon progression --------------------------------------
+const p2t = P2.planDays();
+const T2t = Object.fromEntries(P2.TEMPLATES.map((x) => [x.id, x]));
+const rehabDays = p2t.filter((d) => d.items.some((i) => i.kind === 'rehab'));
+assert.equal(rehabDays.length, 10);
+assert.ok(rehabDays.every((d) => d.date >= '2026-12-28' && d.date <= '2027-01-10' && d.note.includes('seulement avec l’accord du physio')));
+assert.deepEqual(p2t.find((d) => d.date === '2026-12-28').items.map((i) => i.templateId), ['p2d-curl-iso', 'p2d-tendon-sup']);   // prescribed curl kept, once
+assert.ok(!rehabDays.some((d) => d.items.some((i) => i.kind === 'climb')));
+// never a target, never counted
+assert.deepEqual(countPlanned(p2t.slice(0, 7)), { gym: 2, climbing: 0, swim: 0 });
+const tS = W.buildSession({ id: 't', template: T2t['p2d-tendon-iso'], sessions: [], now: 1, date: '2026-12-30' });
+assert.equal(tS.noCount, true); tS.endedAt = 2;
+const wkT = summarizeWeek(weekDates(new Date(2026, 11, 30)), { strength: [tS] }, withDefaults(null), '2026-12-30', p2t);
+assert.equal(wkT.done.gym, 0); assert.equal(wkT.days[2].rehab, 1);
+assert.deepEqual(remainingPlanned(p2t.find((d) => d.date === '2026-12-30').items, wkT.days[2]), []);           // matched by template
+assert.equal(remainingPlanned(p2t.find((d) => d.date === '2026-12-28').items, { gym: 1, templates: [] }).length, 1);   // curl iso done, tendon left
+assert.equal(consistency({ strength: [tS] }, T4, '2026-12-31', p2t).pct, null);
+assert.ok(T2t['p2d-tendon-lent'].exercises.every((e) => e.restSec === 60));
+assert.equal(P2.withTendon(p2t[0]), null);                                    // idempotent
+console.log('0.12 tests passed');

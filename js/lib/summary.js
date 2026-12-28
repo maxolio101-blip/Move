@@ -45,13 +45,14 @@ function title(r) {
 
 function stats(data, from, to) {
   const inR = (d) => d >= from && d <= to;
-  const gym = (data.strength || []).filter((s) => s.endedAt && inR(s.date));
+  const gym = (data.strength || []).filter((s) => s.endedAt && !s.noCount && inR(s.date));
+  const rehab = (data.strength || []).filter((s) => s.endedAt && s.noCount && inR(s.date));
   const climbs = (data.climbs || []).filter((c) => inR(c.date) && !c.draft);
   const swims = (data.swims || []).filter((s) => inR(s.date));
   const weights = (data.weights || []).filter((w) => inR(w.date));
   const best = climbs.map((c) => c.grade).filter(Boolean).sort((a, b) => GRADES.indexOf(b) - GRADES.indexOf(a))[0] || null;
   return {
-    gym, climbs, swims,
+    gym, climbs, swims, rehab,
     gymMs: gym.reduce((n, s) => n + (s.endedAt - s.startedAt), 0),
     bestGrade: best,
     swimMin: swims.reduce((n, s) => n + (s.durationMin || 0), 0),
@@ -107,6 +108,8 @@ export function buildSummary(data, { period, todayISO, settings, exMap, habitLab
     const was = formatLast(lastSetsFor(before, id), bw);
     lines.push(`  - ${ex.name}: ${was ? `${was} → ${now}` : `${now} (new)`}`);
   }
+
+  if (cur.rehab.length) lines.push(`Tendon (optional): ${cur.rehab.length} session${cur.rehab.length === 1 ? '' : 's'}`);
 
   // Climbing & swim
   const climbBits = [`Climbing: ${of(cur.climbs.length, 'climbing')} session${plural(cur.climbs.length, 'climbing')}`];

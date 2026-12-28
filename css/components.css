@@ -743,3 +743,8 @@
 }
 .physio-badge::before { content: "⚠︎"; font-size: 17px; }
 .plan-card__edit { justify-self: center; }
+
+/* Optional tendon work (lavender, never a target) */
+.dot--rehab { background: var(--habits); }
+.dot--plan.dot--rehab { color: var(--habits); }
+.dot--plan.dot--optional { opacity: 0.55; }

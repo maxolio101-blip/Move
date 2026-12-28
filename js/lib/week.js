@@ -29,7 +29,8 @@ export function summarizeWeek(dates, data, settings, todayISO, plan = []) {
     for (const r of list || []) m.set(r.date, [...(m.get(r.date) || []), r]);
     return m;
   };
-  const gym = byDate((data.strength || []).filter((s) => s.endedAt));   // only finished sessions count
+  const finishedS = (data.strength || []).filter((s) => s.endedAt);
+  const gym = byDate(finishedS.filter((s) => !s.noCount));   // only finished, counted sessions
   const climb = byDate((data.climbs || []).filter((c) => !c.draft));
   const swim = byDate(data.swims);
   const habits = new Map((data.habits || []).map((h) => [h.date, h]));
@@ -44,6 +45,8 @@ export function summarizeWeek(dates, data, settings, todayISO, plan = []) {
       climb: (climb.get(date) || []).length,
       swim: (swim.get(date) || []).length,
       habitsDone: h ? HABITS.filter((k) => h[k]).length : 0,
+      templates: finishedS.filter((s) => s.date === date).map((s) => s.templateId),
+      rehab: finishedS.filter((s) => s.date === date && s.noCount).length,
       planned: planBy.get(date)?.items || null,
     };
   });

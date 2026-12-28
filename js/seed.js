@@ -167,6 +167,20 @@ export async function runMigrations() {
     applied.push('2026-12-28-update');
   }
 
+  // 0.12: optional tendon progression 28.12 → 10.01 (biceps side), physio approval, not counted.
+  if (!done.includes('2026-12-28-tendon') && done.concat(applied).includes('2026-12-21-phase2')) {
+    const exs = new Set((await getAll('exercises')).map((e) => e.id));
+    for (const e of P2.EXERCISES) if (!exs.has(e.id)) await put('exercises', { ...e, increment: null });
+    const have = new Set((await getAll('templates')).map((x) => x.id));
+    for (const tp of P2.TEMPLATES) if (/^p2d-tendon/.test(tp.id) && !have.has(tp.id)) await put('templates', structuredClone(tp));
+    for (const day of await getAll('plan')) {
+      if (day.editedAt) continue;
+      const next = P2.withTendon(day);
+      if (next) await put('plan', next);
+    }
+    applied.push('2026-12-28-tendon');
+  }
+
   if (applied.length) await setKV('meta', { ...((await getKV('meta')) || {}), migrations: [...done, ...applied] });
   return applied;
 }

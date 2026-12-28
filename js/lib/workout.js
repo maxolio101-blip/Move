@@ -119,6 +119,7 @@ export function buildSession({ id, template, sessions, now, date, incrementOf = 
     date,
     templateId: template.id,
     templateName: template.name,
+    noCount: template.noCount || undefined,     // optional rehab sessions: not a gym session
     startedAt: now,
     endedAt: null,
     restEndsAt: null,
